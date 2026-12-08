@@ -1,0 +1,91 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>flesh quick start</title>
+<style>
+@font-face{font-family:'Inter Tight';src:url(../ui/fonts/InterTight.ttf);font-weight:100 900}
+@font-face{font-family:Newsreader;src:url(../ui/fonts/Newsreader-Italic.ttf);font-weight:200 800;font-style:italic}
+@page{size:Letter;margin:17mm 18mm}
+body{font-family:'Inter Tight',sans-serif;font-size:10.4pt;line-height:1.5;color:#39302e;margin:0}
+h1{font-family:Newsreader,serif;font-style:italic;font-weight:400;font-size:40pt;color:#5a232c;margin:0 0 2pt}
+h2{font-family:Newsreader,serif;font-style:italic;font-weight:400;font-size:19pt;color:#5a232c;margin:20pt 0 5pt;border-bottom:1px solid #cfcab9;padding-bottom:3pt;break-after:avoid}
+h3{font-size:8.6pt;letter-spacing:.12em;text-transform:uppercase;color:#5a232c;margin:12pt 0 3pt;break-after:avoid}
+p{margin:0 0 7pt}ul,ol{margin:0 0 7pt;padding-left:16pt}li{margin-bottom:2.5pt}
+b{color:#241d1c}.o{color:#c2313f;font-weight:600}
+table{border-collapse:collapse;width:100%;margin:4pt 0 9pt;font-size:9.6pt;break-inside:avoid}td,th{border-bottom:1px solid #dcd8cb;padding:3.5pt 6pt 3.5pt 0;text-align:left;vertical-align:top}th{font-size:8pt;letter-spacing:.1em;text-transform:uppercase;color:#5a232c;font-weight:600}
+.chain{display:flex;align-items:stretch;gap:0;margin:8pt 0 10pt;break-inside:avoid}.chain div{flex:1;border:1px solid #cfcab9;border-radius:7pt;padding:6pt 7pt;background:#f1efe7;font-size:8.6pt;line-height:1.35}.chain div b{display:block;font-family:Newsreader,serif;font-style:italic;font-weight:400;font-size:13pt;color:#5a232c}.chain span{align-self:center;color:#c2313f;padding:0 3pt;font-size:13pt}
+code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:9pt;background:#efede6;padding:0 3pt;border-radius:3pt}
+.note{border-left:3px solid #c2313f;padding:2pt 0 2pt 9pt;color:#5a504c;margin:6pt 0 9pt}
+</style></head><body>
+<h1>flesh</h1>
+<p style="font-size:8.6pt;letter-spacing:.12em;text-transform:uppercase;color:#5a232c">Quick start · version 0.1</p>
+<p>flesh is a small body you play. Each voice is three strings (<b>tendons</b>) joined by <b>bone connectors</b> that crack in quick bursts,
+with <b>vesicles</b> that squeeze wet noise and burst. All of it sounds inside a tuned <b>cavity</b>, then passes three thin layers: wet, crystal and skin.
+You play notes, and you handle the body on the screen while they sound.</p>
+<div class="chain"><div><b>Tendons</b>three strings a voice</div><span>+</span><div><b>Connectors</b>cracks and splinters</div><span>+</span><div><b>Vesicles</b>squeeze, burst, drip</div><span>→</span><div><b>Cavity</b>tuned body, swell</div><span>→</span><div><b>Layers</b>wet, crystal, skin</div></div>
+
+<h2>Install</h2>
+<ul>
+<li><b>Windows.</b> The app is <code>flesh.exe</code>; run it from anywhere. For the plugin, copy the <code>flesh.vst3</code> folder into <code>C:\Program Files\Common Files\VST3</code> and rescan in your host.</li>
+<li><b>macOS 11 or later.</b> Drag <code>flesh.app</code> to Applications; copy <code>flesh.vst3</code> to <code>~/Library/Audio/Plug-Ins/VST3</code> and <code>flesh.component</code> to <code>~/Library/Audio/Plug-Ins/Components</code>. The builds are not signed by Apple, so clear the download flag once in Terminal: <code>xattr -dr com.apple.quarantine /Applications/flesh.app</code> (and the same for the plugin folders).</li>
+<li><b>Linux.</b> Run <code>./flesh</code>; copy <code>flesh.vst3</code> to <code>~/.vst3</code>. Needs <code>libwebkit2gtk-4.1</code>.</li>
+</ul>
+<p>In the app, choose your audio device and MIDI inputs under <b>Options</b> in the window's title bar.</p>
+
+<h2>First sound</h2>
+<ol>
+<li>Pick a <b>tissue</b> on the left. It sets the character of all three parts at once: how bright and stiff the tendons are, how the bone rings, how wet the vesicles are.</li>
+<li>Hold a note: the keys on screen (higher on a key is harder), a MIDI keyboard, or the computer keys <code>A W S E D F…</code>. <code>Z</code> and <code>X</code> slide the whole keyboard down and up an octave.</li>
+<li>Pick a <b>tool</b> at the left of the screen (or keys <code>1</code> to <code>5</code>) and drag on the body while the note sounds.</li>
+</ol>
+<table><tr><th style="width:13%">Tool</th><th style="width:38%">Up and down</th><th>Left and right</th></tr>
+<tr><td><b>tug</b></td><td>Tension: bends the pitch and brightens. Springs back when you let go.</td><td>Pulls the strands apart: detune and beating.</td></tr>
+<tr><td><b>pinch</b></td><td>How hard the next pluck is: soft and dull to hard and bright.</td><td>Where along the string it is plucked.</td></tr>
+<tr><td><b>twist</b></td><td>Grind: the strands rub and choke each other.</td><td>Winds the strands: stiffer, more inharmonic. Springs back.</td></tr>
+<tr><td><b>split</b></td><td>How easily the connectors give: higher is more fragile.</td><td>Whole to brittle: slow knocks to fast, high cracks.</td></tr>
+<tr><td><b>crush</b></td><td>Pressure on the vesicles: higher bursts them.</td><td>Thin and quick to thick and slow.</td></tr></table>
+<p><b>Stress</b> (the number under the screen) builds as you pull and twist. When it passes the limit the connectors give again on every
+sounding voice: a new burst of cracks without a new note. Moving fast is how you play it. Double-click the screen to put the current tool back in the middle.</p>
+<p><b>Rec motion</b> keeps the next drag and loops it for that tool; a dot on the tool's button shows it has one. <b>Clear</b> removes it.
+Motion loops run in the engine, so they keep playing with the window closed, and they are saved with the project.</p>
+
+<h2>The three dials</h2>
+<p>Drag inside a dial to move its dot (two things at once); drag the ring of ticks, or use the wheel, for the third.</p>
+<table><tr><th style="width:13%">Dial</th><th>Dot across</th><th>Dot up</th><th>Ring</th></tr>
+<tr><td><b>Snap</b></td><td>Attack: immediate to swelling</td><td>Length: short and damped to long and bowed</td><td>Force of the pluck and the crack</td></tr>
+<tr><td><b>Marrow</b></td><td>Size of the cavity</td><td>Density: thin and filtered below, saturated above</td><td>Balance from bone to vesicle</td></tr>
+<tr><td><b>Throb</b></td><td>Rate</td><td>Reach into the tension</td><td>Unrest: how much it moves at all</td></tr></table>
+
+<h2>Voice, cavity, swell</h2>
+<ul>
+<li><b>Voice</b>: tendons (level of the third strand), stiffness, coupling between the strands, drift, volume.</li>
+<li><b>Cavity</b>: three resonances tuned to the <b>note</b> played, to the sequence's <b>scale</b> root, or <b>fixed</b> like a throat. Amount, ring, tilt, a membrane, a tube, air, dampen and stereo spread.</li>
+<li><b>Swell</b>: a twelve-stage phaser inside the cavity. Rate runs from one sweep in 100 seconds to 30 a second. <b>Motion</b> goes from a slow wave, through a wander, to a ping from each hit. <b>Glass</b> is its feedback.</li>
+<li><b>Connectors</b>: brittle (pitch and speed of the cracks), rebound (how the gaps between impulses close up), splinter (how many).</li>
+<li><b>Vesicles</b>: pressure, viscous, pulp (grit inside).</li>
+</ul>
+
+<h2>Sequence</h2>
+<p>A black chart of four bars. <b>Click</b> to place a dot, click a dot to remove it, drag to move it; hold <b>Shift</b> to land on sixteenths.
+Each bar holds up to 64 dots on 256 places, and has its own <b>rate</b> (÷4 to ×4) and <b>length</b> (1 to 16 sixteenths). A dot says <i>when</i>;
+the <b>chance</b> controls decide <i>what</i> as the playhead first reaches it, and remember it.</p>
+<table><tr><th style="width:17%">Control</th><th>What it does</th></tr>
+<tr><td><b>manual / auto</b></td><td>Manual plays your dots. Auto ignores them and decides sixteen steps a bar by itself, rests included.</td></tr>
+<tr><td><b>density, feel</b></td><td>Auto only: how many steps sound, and which are favoured (even, offbeat, syncopated, free).</td></tr>
+<tr><td><b>range, centre</b></td><td>How far the line walks from the root, and where it sits.</td></tr>
+<tr><td><b>memory, drift</b></td><td>Memory is how often a dot keeps what it had. When it does not, drift is the chance it is decided afresh instead of nudged.</td></tr>
+<tr><td><b>hold</b></td><td>Freezes the notes, the rhythm, or both.</td></tr>
+<tr><td><b>gate, accent, ratchet, jitter</b></td><td>Note length, loud hits on strong places, repeats inside a dot, late starts.</td></tr>
+<tr><td><b>new phrase, mutate</b></td><td>Forget everything decided; or re-decide three places.</td></tr></table>
+<p>While it runs, the keys transpose it. In a host, <b>host</b> makes it follow the transport and tempo. Space starts and stops it.</p>
+
+<h2>FX</h2>
+<ul>
+<li><b>Wet</b>: a 48-band vocoder opened by water it makes up itself, not by a voice. Water goes from rain through bubbles to a stream.</li>
+<li><b>Crystal</b>: a granular pitch-shifting delay: time, pitch in semitones, feedback (each repeat shifts again), crush (a coarse clock), a band-pass in the loop.</li>
+<li><b>Skin</b>: one tuned comb.</li>
+</ul>
+
+<h2>Menu</h2>
+<p>Presets (twelve built in; yours are files in <code>Documents/flesh/Presets</code>), the window size from 75 to 200 percent, and MIDI learn:
+press <b>learn a control</b>, move something on screen, then move a knob on your controller. Every control is also a host parameter.
+Shift is fine control on any slider; double-click puts a control back where it started.</p>
+<p class="note">Made by De-Pattern. depatterning.gumroad.com</p>
+</body></html>
