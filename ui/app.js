@@ -231,6 +231,15 @@ async function wake() { if (NATIVE) { node = window.fleshNative.node; node.port.
   } catch (err) { $('bWake').textContent = 'audio could not start: ' + (err && err.message ? err.message : err); } }
 $('bWake').addEventListener('click', wake);
 
+// ---------- the panel's surface: cast, not striped. A faint mottle, fine grain, a few shallow pits and hairline cracks ----------
+(function () { const c = $('tex'), g = c.getContext('2d'), W = c.width, H = c.height; let s = 0x2545F491; const r = () => { s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; };
+  const cloud = (w, h, lo, hi) => { const t = document.createElement('canvas'); t.width = w; t.height = h; const tg = t.getContext('2d'), d = tg.createImageData(w, h); for (let i = 0; i < w * h; i++) { const v = r() * 2 - 1; d.data[i * 4] = d.data[i * 4 + 1] = d.data[i * 4 + 2] = v > 0 ? 255 : 0; d.data[i * 4 + 3] = Math.round(255 * Math.abs(v) * (v > 0 ? hi : lo)); } tg.putImageData(d, 0, 0); return t; };
+  g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.drawImage(cloud(14, 9, 0.04, 0.022), -W * 0.05, -H * 0.05, W * 1.1, H * 1.1); g.drawImage(cloud(52, 34, 0.028, 0.016), -20, -20, W + 40, H + 40); g.drawImage(cloud(210, 136, 0.02, 0.011), 0, 0, W, H); g.drawImage(cloud(1280, 830, 0.022, 0.012), 0, 0, W, H);
+  for (let i = 0; i < 11; i++) { const x = r() * W, y = r() * H, R = 5 + r() * 13, e = 0.7 + r() * 0.5; g.save(); g.translate(x, y); g.scale(1, e); let q = g.createRadialGradient(0, 0, 0, 0, 0, R); q.addColorStop(0, 'rgba(0,0,0,.085)'); q.addColorStop(0.6, 'rgba(0,0,0,.04)'); q.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = q; g.beginPath(); g.arc(0, 0, R, 0, 6.2832); g.fill();
+    g.strokeStyle = 'rgba(255,255,255,.035)'; g.lineWidth = 1.4; g.beginPath(); g.arc(0, 0, R * 0.8, 0.3, 1.9); g.stroke(); g.restore(); }
+  g.lineCap = 'round'; g.lineJoin = 'round'; for (let i = 0; i < 5; i++) { let x = r() * W, y = r() * H, a = r() * 6.2832; const n = 10 + Math.floor(r() * 16), pts = [[x, y]]; for (let k = 0; k < n; k++) { a += (r() - 0.5) * 1.1; const l = 8 + r() * 20; x += Math.cos(a) * l; y += Math.sin(a) * l; pts.push([x, y]); }
+    for (const [dx, dy, col, lw] of [[1.2, 1.4, 'rgba(255,255,255,.03)', 1.2], [0, 0, 'rgba(0,0,0,.085)', 1.1]]) { g.strokeStyle = col; g.lineWidth = lw; g.beginPath(); pts.forEach((p, k) => k ? g.lineTo(p[0] + dx, p[1] + dy) : g.moveTo(p[0] + dx, p[1] + dy)); g.stroke(); } } })();
+
 // ---------- size, and the frame ----------
 function sizeAll() { const st = $('stage'), k = Math.min(window.innerWidth / 1280, window.innerHeight / 830); st.style.transform = 'scale(' + k + ')'; st.style.left = Math.max(0, (window.innerWidth - 1280 * k) / 2) + 'px'; st.style.top = Math.max(0, (window.innerHeight - 830 * k) / 2) + 'px';
   const d = Math.min(2.5, (window.devicePixelRatio || 1) * Math.max(1, k)); window.FLESH_SCALE = Math.max(1, k); if (page === 0) model.resize(); if (page === 1) { sD = d; sW = sc.width = Math.max(2, Math.round(chart.clientWidth * d)); sH = sc.height = Math.max(2, Math.round(chart.clientHeight * d)); }
