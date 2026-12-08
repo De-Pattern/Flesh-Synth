@@ -23,7 +23,7 @@ struct Svf { double a = 0, b = 0, g = 0, k = 1, a1 = 0, a2 = 0, a3 = 0, bp = 0, 
     double run(double x) { const double v3 = x - b, v1 = a1 * a + a2 * v3, v2 = b + a2 * a + a3 * v3; a = 2 * v1 - a; b = 2 * v2 - b; bp = v1; lp = v2; return v1; } };
 struct Voice { std::vector<double> buf[NS]; int wp = 0; double lp[NS] {}, ap[NS] {}, apx[NS] {}, y[NS] {}, d[NS] {}; std::vector<double> ex; int ep = 0, el = 0, on = 0, gate = 0, note = 60; double vel = 0, amp = 0, age = 0, f = 220, fol = 0, pan = 0; int seq = 0;
     int bt[NQ] {}; double ba[NQ] {}; int bn = 0, bi = 0, bc = 0; double r1[3] {}, r2[3] {}, rc[3] {}, rr[3] {}, rg[3] {};
-    double pv = 0, pd = 0.999; Svf s1, s2; double pop = 0, popf = 0; int dt[6] {}; int dn = 0, dc = 0; double dr = 0, drf = 0, bow = 0, g = 0.5, apc = 0, fb = 0.99, es = 0, drift = 0;
+    double pv = 0, pd = 0.999; Svf s1, s2; double pop = 0, popf = 0; int dt[6] {}; int dn = 0, dc = 0; double dr = 0, drf = 0, bow = 0, g = 0.5, apc = 0, fb = 0.99, es = 0, drift = 0, tw = 0;
     Voice() { for (auto& b : buf) b.assign(BS, 0.0); ex.assign(EX, 0.0); } };
 
 // what the window draws from
@@ -46,7 +46,7 @@ public:
     // ---- notes
     int alloc() { int b = 0; double bs = 1e9; for (int i = 0; i < NV; ++i) { const Voice& o = v[(size_t) i]; if (! o.on) return i; const double s = (o.gate ? 2 : 0) + o.amp * (1 + o.fol) - o.age * 1e-7; if (s < bs) { bs = s; b = i; } } return b; }
     void noteOn(int n, double vel, const double* p, int seq = 0) { int vi = -1; for (int i = 0; i < NV; ++i) if (v[(size_t) i].on && v[(size_t) i].note == n && v[(size_t) i].gate) vi = i; if (vi < 0) vi = alloc(); Voice& o = v[(size_t) vi];
-        if (! o.on) { for (int s = 0; s < NS; ++s) { std::fill(o.buf[s].begin(), o.buf[s].end(), 0.0); o.lp[s] = 0; o.ap[s] = 0; o.apx[s] = 0; o.y[s] = 0; } o.fol = 0; o.amp = 0; }
+        if (! o.on) { for (int s = 0; s < NS; ++s) { std::fill(o.buf[s].begin(), o.buf[s].end(), 0.0); o.lp[s] = 0; o.ap[s] = 0; o.apx[s] = 0; o.y[s] = 0; } o.fol = 0; o.amp = 0; o.tw = 0; }
         o.on = 1; o.gate = 1; o.note = n; o.vel = vel; o.age = 0; o.seq = seq ? 1 : 0; o.pan = std::fmod(vi * 0.381966, 1.0) - 0.5; o.drift = rng.next() * 2 - 1; setVoice(o, p);
         const double force = clamp(vel * (0.35 + 0.65 * p[K::snap_r]) * (1 + 0.5 * ty[3]), 0, 1.3); const int per = clampi((int) jsround(sr / o.f), 8, EX - 1); const double hard = clamp(0.5 + 0.5 * ty[1] + 0.35 * (p[K::snap_r] - 0.5), 0, 1), hc = 0.06 + 0.92 * hard * hard; const int pos = std::max(1, (int) jsround(per * (0.08 + 0.21 * (tx[1] + 1))));
         double z = 0, sum = 0; for (int i = 0; i < per; ++i) { const double w = 0.5 - 0.5 * std::cos(TAU * (i + 0.5) / per), x = (rng.next() * 2 - 1) * w * (1 - 0.7 * hard) + (i == 0 ? 3 * hard : 0); z += hc * (x - z); o.ex[(size_t) i] = z; }
@@ -56,6 +56,9 @@ public:
     void noteOff(int n) { for (auto& o : v) if (o.on && o.note == n) o.gate = 0; }
     void panic() { for (auto& o : v) { o.on = 0; o.gate = 0; } qc = 0; snote = -1; }
     void transpose(int s) { tr = s; }
+    // everything after the voices, emptied: called if a sample ever comes out broken, so the breakage cannot stay in a filter or a delay
+    void flush() { for (auto& f : fm) { f.a = 0; f.b = 0; } for (auto& b : apb) std::fill(b.begin(), b.end(), 0.0); for (int c = 0; c < 2; ++c) { std::fill(tb[c].begin(), tb[c].end(), 0.0); tl[c] = 0; dl[c] = 0; fl[c] = 0; fs[c] = 0; for (auto& z : pz[c]) z = 0; pfb[c] = 0; pfl[c] = 0; std::fill(cb[c].begin(), cb[c].end(), 0.0); cbp[c].a = 0; cbp[c].b = 0; ch[c] = 0; cl[c] = 0; std::fill(kb[c].begin(), kb[c].end(), 0.0); kl[c] = 0; }
+        for (auto& f : vb) { f.a = 0; f.b = 0; } for (auto& o : v) { for (int s = 0; s < NS; ++s) { std::fill(o.buf[s].begin(), o.buf[s].end(), 0.0); o.lp[s] = 0; o.ap[s] = 0; o.apx[s] = 0; o.y[s] = 0; } for (int k = 0; k < 3; ++k) { o.r1[k] = 0; o.r2[k] = 0; } o.s1.a = 0; o.s1.b = 0; o.s2.a = 0; o.s2.b = 0; o.pv = 0; o.fol = 0; o.es = 0; o.tw = 0; } rms = 0; }
     // a connector gives: a quick run of impulses, each a splinter set ringing. Past the threshold it snaps (many), under it it ticks (one).
     void crack(Voice& o, double force, const double* p, int fresh) { const double* Tt = TIS[clampi((int) jsround(p[K::tissue]), 0, 7)]; const double br = clamp(p[K::bone_brittle] + 0.4 * tx[3], 0, 1), thr = clamp(0.55 - 0.4 * ty[3], 0.08, 0.95); const int snap = force > thr ? 1 : 0; const double spl = p[K::bone_splinter];
         int n = 1; if (snap) n = 1 + (int) std::floor(spl * 7 * (0.6 + 0.4 * br) + rng.next() * 1.5); if (n > NQ) n = NQ;
@@ -128,7 +131,7 @@ public:
         for (int i = 0; i < 3; ++i) { double f = fr[i] * tilt; if (! (f > 0)) f = 90; while (f > 7000) f *= 0.5; while (f < 90) f *= 2; fm[i].set(f, q, sr); fm[i + 3].set(f * (1 + 0.012 * p[K::cav_spread]), q, sr); }
         e[0] = p[K::cav_amount]; e[1] = 0.6 * p[K::cav_membrane]; e[2] = clamp(sr * (0.0035 + 0.006 * (1 - 0.5 * (mx + 1))), 8, 2000); e[3] = 0.72 * p[K::cav_tube]; e[4] = p[K::cav_air] * 0.05; e[5] = 1 - std::exp(-TAU * (18000 * std::pow(0.066, p[K::cav_dampen])) / sr); e[6] = p[K::cav_spread];
         const double my = p[K::marrow_y]; e[7] = 1 + 4 * std::max(0.0, my); e[8] = 1 / std::pow(e[7], 0.6); e[9] = my < 0 ? 1 - std::exp(-TAU * (16000 * std::pow(0.05, -my)) / sr) : 1;
-        const double* Tt = TIS[clampi((int) jsround(p[K::tissue]), 0, 7)]; const double mr = p[K::marrow_r]; e[10] = Tt[9] * std::cos(mr * 1.5708) * 0.9; e[11] = Tt[8] * std::sin(mr * 1.5708) * 1.1; e[12] = 0.25 + 0.75 * p[K::tendons]; e[13] = p[K::coupling] * 0.02; e[14] = 0.5 * std::fabs(tx[2]) + 0.25 * std::max(0.0, ty[2]); e[15] = 0.03 * std::max(0.0, ty[2]) + 0.012 * std::max(0.0, T);
+        const double* Tt = TIS[clampi((int) jsround(p[K::tissue]), 0, 7)]; const double mr = p[K::marrow_r]; e[10] = Tt[9] * std::cos(mr * 1.5708) * 0.9; e[11] = Tt[8] * std::sin(mr * 1.5708) * 1.1; e[12] = 0.25 + 0.75 * p[K::tendons]; e[13] = p[K::coupling] * 0.02; e[14] = 0.16 * std::fabs(tx[2]) + 0.08 * std::max(0.0, ty[2]); e[15] = 0.03 * std::max(0.0, ty[2]) + 0.012 * std::max(0.0, T);
         e[16] = std::exp(-1 / (sr * (0.001 * std::pow(2, p[K::snap_x] * 5) + (1 - p[K::snap_r]) * 0.02))); e[17] = std::exp(-1 / (sr * 0.25 * std::pow(2, p[K::snap_y] * 2.5))); e[18] = 30 + 500 * p[K::ves_pulp];
         // swell: where the twelve stages sit, and how they move (a slow wave, a wander, or a ping from each hit)
         const double rate = p[K::sw_rate], mo = p[K::sw_motion], w1 = clamp(1 - std::fabs(mo - 0.5) * 2, 0, 1), w2 = clamp(mo * 2 - 1, 0, 1), w0 = clamp(1 - mo * 2, 0, 1); pph += rate * dt; pph -= std::floor(pph);
@@ -161,9 +164,9 @@ public:
                 if (o.pop > 0) { o.popf += TAU * (70 + 350 * o.pop * o.pop) / sr; sac += std::sin(o.popf) * o.pop * 0.9 + (rng.next() * 2 - 1) * o.pop * o.pop * 0.3; o.pop -= 1 / (0.06 * sr); if (o.pop < 0) o.pop = 0; }
                 if (o.dc < o.dn || o.dr > 1e-4) { if (o.dc < o.dn) { o.dt[o.dc]--; if (o.dt[o.dc] <= 0) { o.dc++; o.dr = 0.5 + 0.4 * rng.next(); o.drf = 0; } } if (o.dr > 1e-4) { o.drf += TAU * (900 + 1800 * o.dr) / sr; sac += std::sin(o.drf) * o.dr * 0.5; o.dr *= 0.9985; } }
                 // tendons
-                const int wp = o.wp; const double bend = 1 - e[15] * std::min(1.0, o.fol * 3); const double ysum = o.y[0] + o.y[1] + o.y[2]; double str = 0;
+                const int wp = o.wp; const double bend = 1 - e[15] * std::min(1.0, o.fol * 3); const double ysum = o.y[0] + o.y[1] + o.y[2], pr = o.y[1] * o.y[2] * 2; o.tw += 0.02 * (pr - o.tw); const double tw = clamp(pr - o.tw, -0.4, 0.4); double str = 0;
                 for (int s = 0; s < NS; ++s) { const double d = o.d[s] * (s == 1 ? 1 : bend), ri = wp - d + BS; const int i0 = (int) std::floor(ri); const double frc = ri - i0; double* b = o.buf[s].data(); const double x = b[i0 & BM] + (b[(i0 + 1) & BM] - b[i0 & BM]) * frc; o.lp[s] += o.g * (x - o.lp[s]); const double a = o.apc, y = a * o.lp[s] + o.apx[s] - a * o.ap[s]; o.apx[s] = o.lp[s]; o.ap[s] = y; o.y[s] = y;
-                    b[wp] = y * o.fb + (ex + imp * 0.3) * (s == 0 ? 1 : s == 1 ? 0.8 : 0.6 * e[12]) - (ysum - o.y[s]) * e[13] + (s == 0 ? e[14] * o.y[1] * o.y[2] * 2 : 0); str += y * (s == 2 ? e[12] : 1); }
+                    b[wp] = clamp((y * (1 - 2 * e[13]) - (ysum - o.y[s]) * e[13]) * o.fb + (ex + imp * 0.3) * (s == 0 ? 1 : s == 1 ? 0.8 : 0.6 * e[12]) + (s == 0 ? e[14] * tw : 0), -3, 3); str += y * (s == 2 ? e[12] : 1); }
                 o.wp = (wp + 1) & BM;
                 if (o.gate) o.amp = 1 - (1 - o.amp) * e[16]; else o.amp *= e[17];
                 const double out = (str * 0.5 + bone * e[10] + sac * e[11]) * o.amp; o.fol += 0.002 * (std::fabs(str) - o.fol); const double pn = o.pan * e[6]; l += out * (1 - pn); r += out * (1 + pn); }
@@ -186,7 +189,7 @@ public:
             // skin
             if (e[31] > 0.001) { for (int c = 0; c < 2; ++c) { double* b = kb[c].data(); const double ri = kw - e[32] * (c ? 1.003 : 1) + 8192; const int i0 = (int) std::floor(ri); const double frc = ri - i0, z = b[i0 & 4095] + (b[(i0 + 1) & 4095] - b[i0 & 4095]) * frc; kl[c] += e[34] * (z - kl[c]); const double x = c ? r : l, y = x + e[33] * kl[c]; b[kw] = tanhx(y); const double o2 = x + e[31] * 0.6 * (y * 0.6 - x); if (c) r = o2; else l = o2; } kw = (kw + 1) & 4095; }
             l *= e[35]; r *= e[35]; l = l > 0.8 ? 0.8 + 0.2 * tanhx((l - 0.8) * 5) : l < -0.8 ? -0.8 + 0.2 * tanhx((l + 0.8) * 5) : l; r = r > 0.8 ? 0.8 + 0.2 * tanhx((r - 0.8) * 5) : r < -0.8 ? -0.8 + 0.2 * tanhx((r + 0.8) * 5) : r;
-            if (! (l == l) || ! (r == r)) { l = 0; r = 0; panic(); } L[i] = (F) l; R[i] = (F) r; sq += l * l + r * r; }
+            if (! (l == l) || ! (r == r)) { l = 0; r = 0; panic(); flush(); } L[i] = (F) l; R[i] = (F) r; sq += l * l + r * r; }
         rms += 0.3 * (std::sqrt(sq / (2 * n + 1e-9)) - rms); }
 
     void viz(Viz& o) const { double pv = 0; for (const auto& x : v) if (x.on && x.pv > pv) pv = x.pv; const double lim = clamp(0.75 - 0.5 * ty[3], 0.15, 1.2);

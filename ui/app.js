@@ -100,6 +100,9 @@ window.addEventListener('keyup', e => { const k = e.key.toLowerCase(); if (kd[k]
 $('bHold').addEventListener('click', () => { hold = !hold; $('bHold').setAttribute('aria-pressed', hold); if (!hold) { for (const n of Array.from(held)) noteOff(n, true); } });
 $('bQuiet').addEventListener('click', () => { post({ type: 'panic' }); held.clear(); paintKeys(); });
 
+// a button that was clicked does not keep the keyboard: the keys go on playing notes, and Space runs the sequence
+document.addEventListener('pointerup', () => { const el = document.activeElement; if (el && el.tagName === 'BUTTON') el.blur(); });
+
 // ---------- pages ----------
 const PAGES = ['body', 'seq', 'fx'], TABS = ['tBody', 'tSeq', 'tFx'];
 function showPage(i) { page = i; PAGES.forEach((p, k) => $(p).classList.toggle('on', k === i)); TABS.forEach((t, k) => $(t).setAttribute('aria-pressed', k === i)); sizeAll(); stale = true; }

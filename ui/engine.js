@@ -14,7 +14,7 @@
   class Voice { constructor() { this.buf = [0, 1, 2].map(() => new Float64Array(BS)); this.wp = 0; this.lp = new Float64Array(NS); this.ap = new Float64Array(NS); this.apx = new Float64Array(NS); this.y = new Float64Array(NS);
       this.d = new Float64Array(NS); this.ex = new Float64Array(EX); this.ep = 0; this.el = 0; this.on = 0; this.gate = 0; this.note = 60; this.vel = 0; this.amp = 0; this.age = 0; this.f = 220; this.fol = 0; this.pan = 0; this.seq = 0;
       this.bt = new Int32Array(NQ); this.ba = new Float64Array(NQ); this.bn = 0; this.bi = 0; this.bc = 0; this.r1 = new Float64Array(3); this.r2 = new Float64Array(3); this.rc = new Float64Array(3); this.rr = new Float64Array(3); this.rg = new Float64Array(3);
-      this.pv = 0; this.pd = 0.999; this.s1 = new Svf(); this.s2 = new Svf(); this.pop = 0; this.popf = 0; this.dt = new Int32Array(6); this.dn = 0; this.dc = 0; this.dr = 0; this.drf = 0; this.bow = 0; this.g = 0.5; this.apc = 0; this.fb = 0.99; this.es = 0; this.drift = 0; } }
+      this.pv = 0; this.pd = 0.999; this.s1 = new Svf(); this.s2 = new Svf(); this.pop = 0; this.popf = 0; this.dt = new Int32Array(6); this.dn = 0; this.dc = 0; this.dr = 0; this.drf = 0; this.bow = 0; this.g = 0.5; this.apc = 0; this.fb = 0.99; this.es = 0; this.drift = 0; this.tw = 0; } }
 
   class Flesh {
     constructor(sr, seed) { this.sr = sr; this.rng = new Rng(seed || 0x9E3779B9); this.v = []; for (let i = 0; i < NV; i++) this.v.push(new Voice()); this.ct = 0; this.tr = 0; this.clock = 0;
@@ -35,7 +35,7 @@
 
     // ---- notes
     alloc() { let b = 0, bs = 1e9; for (let i = 0; i < NV; i++) { const v = this.v[i]; if (!v.on) return i; const s = (v.gate ? 2 : 0) + v.amp * (1 + v.fol) - v.age * 1e-7; if (s < bs) { bs = s; b = i; } } return b; }
-    noteOn(n, vel, p, seq) { let vi = -1; for (let i = 0; i < NV; i++) if (this.v[i].on && this.v[i].note === n && this.v[i].gate) vi = i; if (vi < 0) vi = this.alloc(); const v = this.v[vi]; if (!v.on) { for (let s = 0; s < NS; s++) { v.buf[s].fill(0); v.lp[s] = 0; v.ap[s] = 0; v.apx[s] = 0; v.y[s] = 0; } v.fol = 0; v.amp = 0; }
+    noteOn(n, vel, p, seq) { let vi = -1; for (let i = 0; i < NV; i++) if (this.v[i].on && this.v[i].note === n && this.v[i].gate) vi = i; if (vi < 0) vi = this.alloc(); const v = this.v[vi]; if (!v.on) { for (let s = 0; s < NS; s++) { v.buf[s].fill(0); v.lp[s] = 0; v.ap[s] = 0; v.apx[s] = 0; v.y[s] = 0; } v.fol = 0; v.amp = 0; v.tw = 0; }
       v.on = 1; v.gate = 1; v.note = n; v.vel = vel; v.age = 0; v.seq = seq ? 1 : 0; v.pan = ((vi * 0.381966) % 1) - 0.5; v.drift = this.rng.next() * 2 - 1; this.setVoice(v, p);
       const force = clamp(vel * (0.35 + 0.65 * p[K.snap_r]) * (1 + 0.5 * this.ty[3]), 0, 1.3), per = clamp(Math.round(this.sr / v.f), 8, EX - 1), hard = clamp(0.5 + 0.5 * this.ty[1] + 0.35 * (p[K.snap_r] - 0.5), 0, 1), hc = 0.06 + 0.92 * hard * hard, pos = Math.max(1, Math.round(per * (0.08 + 0.21 * (this.tx[1] + 1))));
       let z = 0, sum = 0; for (let i = 0; i < per; i++) { const w = 0.5 - 0.5 * Math.cos(TAU * (i + 0.5) / per), x = (this.rng.next() * 2 - 1) * w * (1 - 0.7 * hard) + (i === 0 ? 3 * hard : 0); z += hc * (x - z); v.ex[i] = z; }
@@ -44,6 +44,9 @@
     noteOff(n) { for (let i = 0; i < NV; i++) if (this.v[i].on && this.v[i].note === n) this.v[i].gate = 0; }
     panic() { for (let i = 0; i < NV; i++) { this.v[i].on = 0; this.v[i].gate = 0; } this.qc = 0; this.snote = -1; }
     transpose(s) { this.tr = s; }
+    // everything after the voices, emptied: called if a sample ever comes out broken, so the breakage cannot stay in a filter or a delay
+    flush() { for (let i = 0; i < 6; i++) { this.fm[i].a = 0; this.fm[i].b = 0; } for (let i = 0; i < 4; i++) this.apb[i].fill(0); for (let c = 0; c < 2; c++) { this.tb[c].fill(0); this.tl[c] = 0; this.dl[c] = 0; this.fl[c] = 0; this.fs[c] = 0; this.pz[c].fill(0); this.pfb[c] = 0; this.pfl[c] = 0; this.cb[c].fill(0); this.cbp[c].a = 0; this.cbp[c].b = 0; this.ch[c] = 0; this.cl[c] = 0; this.kb[c].fill(0); this.kl[c] = 0; }
+      for (let b = 0; b < NB; b++) { this.vb[b].a = 0; this.vb[b].b = 0; } for (let i = 0; i < NV; i++) { const v = this.v[i]; for (let s = 0; s < NS; s++) { v.buf[s].fill(0); v.lp[s] = 0; v.ap[s] = 0; v.apx[s] = 0; v.y[s] = 0; } for (let k = 0; k < 3; k++) { v.r1[k] = 0; v.r2[k] = 0; } v.s1.a = 0; v.s1.b = 0; v.s2.a = 0; v.s2.b = 0; v.pv = 0; v.fol = 0; v.es = 0; v.tw = 0; } this.rms = 0; }
     // a connector gives: a quick run of impulses, each a splinter set ringing. Past the threshold it snaps (many), under it it ticks (one).
     crack(v, force, p, fresh) { const T = TIS[clamp(Math.round(p[K.tissue]), 0, 7)], br = clamp(p[K.bone_brittle] + 0.4 * this.tx[3], 0, 1), thr = clamp(0.55 - 0.4 * this.ty[3], 0.08, 0.95), snap = force > thr ? 1 : 0, spl = p[K.bone_splinter];
       let n = snap ? 1 + Math.floor(spl * 7 * (0.6 + 0.4 * br) + this.rng.next() * 1.5) : 1; if (n > NQ) n = NQ; const t0 = this.sr * (0.0006 + 0.011 * (1 - br)) * (0.7 + 0.6 * this.rng.next()), r = 0.5 + 0.45 * p[K.bone_rebound]; let t = fresh ? 0 : Math.floor(this.rng.next() * 64), gap = t0;
@@ -109,7 +112,7 @@
       for (let i = 0; i < 3; i++) { let f = fr[i] * tilt; while (f > 7000) f *= 0.5; while (f < 90) f *= 2; this.fm[i].set(f, q, sr); this.fm[i + 3].set(f * (1 + 0.012 * p[K.cav_spread]), q, sr); }
       e[0] = p[K.cav_amount]; e[1] = 0.6 * p[K.cav_membrane]; e[2] = clamp(sr * (0.0035 + 0.006 * (1 - 0.5 * (mx + 1))), 8, 2000); e[3] = 0.72 * p[K.cav_tube]; e[4] = p[K.cav_air] * 0.05; e[5] = 1 - Math.exp(-TAU * (18000 * Math.pow(0.066, p[K.cav_dampen])) / sr); e[6] = p[K.cav_spread];
       const my = p[K.marrow_y]; e[7] = 1 + 4 * Math.max(0, my); e[8] = 1 / Math.pow(e[7], 0.6); e[9] = my < 0 ? 1 - Math.exp(-TAU * (16000 * Math.pow(0.05, -my)) / sr) : 1;
-      const T = TIS[clamp(Math.round(p[K.tissue]), 0, 7)], mr = p[K.marrow_r]; e[10] = T[9] * Math.cos(mr * 1.5708) * 0.9; e[11] = T[8] * Math.sin(mr * 1.5708) * 1.1; e[12] = 0.25 + 0.75 * p[K.tendons]; e[13] = p[K.coupling] * 0.02; e[14] = 0.5 * Math.abs(this.tx[2]) + 0.25 * Math.max(0, this.ty[2]); e[15] = 0.03 * Math.max(0, this.ty[2]) + 0.012 * Math.max(0, this.T);
+      const T = TIS[clamp(Math.round(p[K.tissue]), 0, 7)], mr = p[K.marrow_r]; e[10] = T[9] * Math.cos(mr * 1.5708) * 0.9; e[11] = T[8] * Math.sin(mr * 1.5708) * 1.1; e[12] = 0.25 + 0.75 * p[K.tendons]; e[13] = p[K.coupling] * 0.02; e[14] = 0.16 * Math.abs(this.tx[2]) + 0.08 * Math.max(0, this.ty[2]); e[15] = 0.03 * Math.max(0, this.ty[2]) + 0.012 * Math.max(0, this.T);
       e[16] = Math.exp(-1 / (sr * (0.001 * Math.pow(2, p[K.snap_x] * 5) + (1 - p[K.snap_r]) * 0.02))); e[17] = Math.exp(-1 / (sr * 0.25 * Math.pow(2, p[K.snap_y] * 2.5))); e[18] = 30 + 500 * p[K.ves_pulp];
       // swell: where the twelve stages sit, and how they move (a slow wave, a wander, or a ping from each hit)
       const rate = p[K.sw_rate], mo = p[K.sw_motion], w1 = clamp(1 - Math.abs(mo - 0.5) * 2, 0, 1), w2 = clamp(mo * 2 - 1, 0, 1), w0 = clamp(1 - mo * 2, 0, 1); this.pph += rate * dt; this.pph -= Math.floor(this.pph);
@@ -142,9 +145,9 @@
           if (v.pop > 0) { v.popf += TAU * (70 + 350 * v.pop * v.pop) / sr; sac += Math.sin(v.popf) * v.pop * 0.9 + (rng.next() * 2 - 1) * v.pop * v.pop * 0.3; v.pop -= 1 / (0.06 * sr); if (v.pop < 0) v.pop = 0; }
           if (v.dc < v.dn || v.dr > 1e-4) { if (v.dc < v.dn) { v.dt[v.dc]--; if (v.dt[v.dc] <= 0) { v.dc++; v.dr = 0.5 + 0.4 * rng.next(); v.drf = 0; } } if (v.dr > 1e-4) { v.drf += TAU * (900 + 1800 * v.dr) / sr; sac += Math.sin(v.drf) * v.dr * 0.5; v.dr *= 0.9985; } }
           // tendons
-          const wp = v.wp, bend = 1 - e[15] * Math.min(1, v.fol * 3); const ysum = v.y[0] + v.y[1] + v.y[2]; let str = 0;
+          const wp = v.wp, bend = 1 - e[15] * Math.min(1, v.fol * 3); const ysum = v.y[0] + v.y[1] + v.y[2], pr = v.y[1] * v.y[2] * 2; v.tw += 0.02 * (pr - v.tw); const tw = clamp(pr - v.tw, -0.4, 0.4); let str = 0;
           for (let s = 0; s < NS; s++) { const d = v.d[s] * (s === 1 ? 1 : bend), ri = wp - d + BS, i0 = Math.floor(ri), fr = ri - i0, b = v.buf[s], x = b[i0 & BM] + (b[(i0 + 1) & BM] - b[i0 & BM]) * fr; v.lp[s] += v.g * (x - v.lp[s]); const a = v.apc, y = a * v.lp[s] + v.apx[s] - a * v.ap[s]; v.apx[s] = v.lp[s]; v.ap[s] = y; v.y[s] = y;
-            b[wp] = y * v.fb + (ex + imp * 0.3) * (s === 0 ? 1 : s === 1 ? 0.8 : 0.6 * e[12]) - (ysum - v.y[s]) * e[13] + (s === 0 ? e[14] * v.y[1] * v.y[2] * 2 : 0); str += y * (s === 2 ? e[12] : 1); }
+            b[wp] = clamp((y * (1 - 2 * e[13]) - (ysum - v.y[s]) * e[13]) * v.fb + (ex + imp * 0.3) * (s === 0 ? 1 : s === 1 ? 0.8 : 0.6 * e[12]) + (s === 0 ? e[14] * tw : 0), -3, 3); str += y * (s === 2 ? e[12] : 1); }
           v.wp = (wp + 1) & BM;
           if (v.gate) v.amp = 1 - (1 - v.amp) * e[16]; else v.amp *= e[17];
           const o = (str * 0.5 + bone * e[10] + sac * e[11]) * v.amp; v.fol += 0.002 * (Math.abs(str) - v.fol); const pn = v.pan * e[6]; l += o * (1 - pn); r += o * (1 + pn); }
@@ -167,7 +170,7 @@
         // skin
         if (e[31] > 0.001) { for (let c = 0; c < 2; c++) { const b = this.kb[c], ri = this.kw - e[32] * (c ? 1.003 : 1) + 8192, i0 = Math.floor(ri), fr = ri - i0, z = b[i0 & 4095] + (b[(i0 + 1) & 4095] - b[i0 & 4095]) * fr; this.kl[c] += e[34] * (z - this.kl[c]); const x = c ? r : l, y = x + e[33] * this.kl[c]; b[this.kw] = tanh(y); const o = x + e[31] * 0.6 * (y * 0.6 - x); if (c) r = o; else l = o; } this.kw = (this.kw + 1) & 4095; }
         l *= e[35]; r *= e[35]; l = l > 0.8 ? 0.8 + 0.2 * tanh((l - 0.8) * 5) : l < -0.8 ? -0.8 + 0.2 * tanh((l + 0.8) * 5) : l; r = r > 0.8 ? 0.8 + 0.2 * tanh((r - 0.8) * 5) : r < -0.8 ? -0.8 + 0.2 * tanh((r + 0.8) * 5) : r;
-        if (!(l === l) || !(r === r)) { l = 0; r = 0; this.panic(); } L[i] = l; R[i] = r; sq += l * l + r * r; }
+        if (!(l === l) || !(r === r)) { l = 0; r = 0; this.panic(); this.flush(); } L[i] = l; R[i] = r; sq += l * l + r * r; }
       this.rms += 0.3 * (Math.sqrt(sq / (2 * n + 1e-9)) - this.rms); }
 
     viz() { let pv = 0; for (let i = 0; i < NV; i++) if (this.v[i].on && this.v[i].pv > pv) pv = this.v[i].pv; const lim = clamp(0.75 - 0.5 * this.ty[3], 0.15, 1.2);
