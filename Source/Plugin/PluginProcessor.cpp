@@ -155,7 +155,7 @@ void FleshProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::MidiBu
 
     // the window's notes, keys and buttons
     { const auto scope = evFifo.read(evFifo.getNumReady());
-      auto run = [&](const Ev& e) { switch (e.type) { case evOn: engine.noteOn(e.note, e.v, p, 0); break; case evOff: engine.noteOff(e.note); break; case evPanic: engine.panic(); break;
+      auto run = [&](const Ev& e) { switch (e.type) { case evOn: engine.noteOn(e.note, e.v, p, 0); break; case evOff: engine.noteOff(e.note); break; case evPanic: engine.hush(); break;
           case evTr: engine.transpose(e.note); break; case evSeqReset: engine.seqReset(); break; case evSeqNew: engine.seqNew(); break; case evSeqMut: engine.seqMutate(p); break; default: break; } };
       for (int i = 0; i < scope.blockSize1; ++i) run(evBuf[scope.startIndex1 + i]);
       for (int i = 0; i < scope.blockSize2; ++i) run(evBuf[scope.startIndex2 + i]); }

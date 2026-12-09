@@ -90,6 +90,7 @@ scr.addEventListener('dblclick', e => { if (tool === 3) { [hx, hy] = handAt(e); 
 $('bRec').addEventListener('click', () => { armed = !armed; paintTool(); });
 $('bClr').addEventListener('click', () => { if (motion[tool]) { motion[tool] = null; sendMotion(tool); } armed = false; paintTool(); });
 function recoil(dt) { for (let t = 0; t < NTOOL; t++) { if (!SPRING[t] || (down && tool === t) || motion[t]) continue; for (const ax of ['.x', '.y']) { const id = TOOLS[t] + ax, v = val(id); if (v !== 0) setP(id, Math.abs(v) < 0.004 ? 0 : v * Math.exp(-dt * 9)); } } }
+$('bMend').addEventListener('click', () => { let any = false; for (let i = 0; i < 24; i++) if (model.mendRib(i)) any = true; if (any) sendBody(true); });
 // reset: every control back to where it starts, the body whole again. It asks once more first.
 { const b = $('bReset'); let t = 0; b.addEventListener('click', () => { if (!t) { b.textContent = 'sure?'; b.setAttribute('aria-pressed', true); t = setTimeout(() => { t = 0; b.textContent = 'reset'; b.setAttribute('aria-pressed', false); }, 2500); return; } clearTimeout(t); t = 0; b.textContent = 'reset'; b.setAttribute('aria-pressed', false); post({ type: 'panic' }); held.clear(); paintKeys(); const p = {}; PDEF.forEach(d => { p[d[0]] = d[5]; }); restore({ p, dots: DOTS0(), motion: [], body: null }); presetName = 'init'; namePreset(); }); }
 // the corner grip: drag it and the window follows (in the plugin and the app; a browser window has its own edge)
@@ -115,7 +116,8 @@ window.addEventListener('keydown', e => { if (e.target && e.target.tagName === '
   if (KEYMAP[k] !== undefined && kd[k] === undefined) { e.preventDefault(); kd[k] = kbase + 12 + KEYMAP[k]; noteOn(kd[k], 0.8); } });
 window.addEventListener('keyup', e => { const k = e.key.toLowerCase(); if (kd[k] !== undefined) { noteOff(kd[k]); delete kd[k]; } });
 $('bHold').addEventListener('click', () => { hold = !hold; $('bHold').setAttribute('aria-pressed', hold); if (!hold) { for (const n of Array.from(held)) noteOff(n, true); } });
-$('bQuiet').addEventListener('click', () => { post({ type: 'panic' }); held.clear(); paintKeys(); });
+// quiet: everything stops. Notes, the sequence, the hold, and whatever is still ringing in the filters and delays.
+$('bQuiet').addEventListener('click', () => { if (val('seq.run') >= 0.5) setP('seq.run', 0, true); if (typeof hold !== 'undefined' && hold) { hold = false; $('bHold').setAttribute('aria-pressed', false); } post({ type: 'panic' }); held.clear(); paintKeys(); });
 
 // a button that was clicked does not keep the keyboard: the keys go on playing notes, and Space runs the sequence
 document.addEventListener('pointerup', () => { const el = document.activeElement; if (el && el.tagName === 'BUTTON') el.blur(); });
@@ -269,7 +271,7 @@ async function wake() { if (NATIVE) { node = window.fleshNative.node; node.port.
     // some places a page is shown (a preview pane, a locked-down frame) will not load an audio worklet. The same engine then runs on the page itself.
     try { const ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' }), C = window.FleshCore, e = new window.FleshEngine.Flesh(ctx.sampleRate, (Math.random() * 4294967295) >>> 0), p = C.pDefaults(); C.DOTS0().forEach((d, b) => e.setDots(b, d));
       const sp = ctx.createScriptProcessor(1024, 0, 2), L = new Float64Array(1024), R = new Float64Array(1024), port = { onmessage: null, postMessage(d) { if (d.type === 'set') { const i = C.PIDX[d.id]; if (i !== undefined) p[i] = d.v; } else if (d.type === 'all') { for (let i = 0; i < d.p.length && i < p.length; i++) p[i] = d.p[i]; }
-        else if (d.type === 'on') e.noteOn(d.n, d.v, p, 0); else if (d.type === 'off') e.noteOff(d.n); else if (d.type === 'panic') e.panic(); else if (d.type === 'tr') e.transpose(d.n); else if (d.type === 'dots') e.setDots(d.bar, d.cells);
+        else if (d.type === 'on') e.noteOn(d.n, d.v, p, 0); else if (d.type === 'off') e.noteOff(d.n); else if (d.type === 'panic') e.hush(); else if (d.type === 'tr') e.transpose(d.n); else if (d.type === 'dots') e.setDots(d.bar, d.cells);
         else if (d.type === 'motion') { const a = []; for (const q of d.pts) a.push(q[0], q[1], q[2]); e.setMotion(d.tool, d.len, a); } else if (d.type === 'hold') e.setHold(d.tool, d.on); else if (d.type === 'seqNew') e.seqNew(); else if (d.type === 'seqMut') e.seqMutate(p); else if (d.type === 'rs') e.seqReset();
         else if (d.type === 'ribs') e.setRibs(d.mask, d.bx, d.by, d.quiet ? null : p); else if (d.type === 'slice') e.slice(d.i); } };
       sp.onaudioprocess = ev => { const o = ev.outputBuffer, l = o.getChannelData(0), r = o.getChannelData(1), n = l.length; e.process(p, L, R, n); for (let i = 0; i < n; i++) { l[i] = L[i]; r[i] = R[i]; } const v = e.viz(); v.type = 'viz'; if (port.onmessage) port.onmessage({ data: v }); };

@@ -21,7 +21,7 @@ async def main():
             sent = lambda: pg.evaluate('window.__sent.splice(0)')
             first = await sent(); check([m['type'] for m in first] == ['ready'], 'inside the plugin the page asks for the state and sends nothing else: ' + str([m['type'] for m in first]))
             check(await pg.evaluate("getComputedStyle(document.getElementById('wake')).display") == 'none', 'no "wake it" screen inside the plugin')
-            state = {'type': 'state', 'version': '0.2.0', 'scale': 1.25, 'cc': {'cav.amount': 74}, 'name': 'Gristle', 'params': {'tissue': 6, 'snap.r': 0.9, 'seq.tempo': 133, 'bar2.rate': 5, 'voc.on': 1},
+            state = {'type': 'state', 'version': '0.3.1', 'scale': 1.25, 'cc': {'cav.amount': 74}, 'name': 'Gristle', 'params': {'tissue': 6, 'snap.r': 0.9, 'seq.tempo': 133, 'bar2.rate': 5, 'voc.on': 1},
                      'dots': [[0, 100, 200], [], [8], [16, 32]], 'motion': [None, {'len': 0.9, 'pts': [[0, -1, 0], [0.3, 1, 0], [0.6, -1, 0], [0.9, 1, 0]]}, None, None],
                      'body': {'ribs': [0, 0, 0, 0, 0, 0, 0, 0, 1] + [0] * 15, 'ribU': [0] * 8 + [0.6] + [0] * 15, 'bx': [0] * 24, 'by': [0] * 8 + [0.7] + [0] * 15}}
             await pg.evaluate('s => window.__host(s)', state); await pg.wait_for_timeout(200)

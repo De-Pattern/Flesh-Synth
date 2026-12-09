@@ -66,7 +66,8 @@
     panic() { for (let i = 0; i < NV; i++) { this.v[i].on = 0; this.v[i].gate = 0; } this.old.panic(); this.qc = 0; this.snote = -1; }
     transpose(s) { this.tr = s; this.old.transpose(s); }
     // everything after the voices, emptied: called if a sample ever comes out broken, so the breakage cannot stay in a filter or a delay
-    flush() { for (let i = 0; i < 6; i++) { this.fm[i].a = 0; this.fm[i].b = 0; this.sf[i].a = 0; this.sf[i].b = 0; } for (let i = 0; i < 4; i++) this.apb[i].fill(0);
+    hush() { this.panic(); this.flush(); }
+    flush() { this.old.flush(); for (let i = 0; i < 6; i++) { this.fm[i].a = 0; this.fm[i].b = 0; this.sf[i].a = 0; this.sf[i].b = 0; } for (let i = 0; i < 4; i++) this.apb[i].fill(0);
       for (let c = 0; c < 2; c++) { this.tb[c].fill(0); this.tl[c] = 0; this.fl[c] = 0; this.fs[c] = 0; this.pz[c].fill(0); this.pfb[c] = 0; this.pfl[c] = 0; this.cb[c].fill(0); this.cbp[c].a = 0; this.cbp[c].b = 0; this.ch[c] = 0; this.cll[c] = 0; this.kb[c].fill(0); this.kl[c] = 0; this.sc1[c] = 0; }
       for (let b = 0; b < NB; b++) { this.vb[b].a = 0; this.vb[b].b = 0; } for (let i = 0; i < NC; i++) { const c = this.cl[i]; c.live = 0; for (let k = 0; k < 3; k++) { c.r1[k] = 0; c.r2[k] = 0; } } for (let i = 0; i < NA; i++) this.art[i].on = 0; this.na = 0; this.s1.fill(0); this.s2.fill(0); this.spk.fill(0); this.sen = 0; this.oe.fill(0); this.oa = 0; this.qe = 0; this.qg = 0; this.qs = 0; this.rms = 0; }
 
@@ -152,7 +153,7 @@
         for (let j = 0; j < NH * 2; j++) { const hi = j >= NH, h = HARM[hi ? j - NH : j], w = TAU * Math.min(sb * h * (hi ? 2 : 1), sr * 0.42) / sr, rq = Math.exp(-1 / (tau * (hi ? 2.2 : 1) / (1 + 0.06 * h) * sr)); this.scf[j] = 2 * rq * Math.cos(w); this.sqf[j] = rq * rq; this.sgf[j] = Math.sin(w); }
         const pos = (wx * 0.5 + 0.5) * NH, i0 = Math.floor(this.spos), i1 = Math.floor(pos), amp = clamp(Math.abs(pos - this.spos) * 2.5, 0.15, 1); let ex = 0;
         if (i1 > i0) { for (let j = i0 + 1; j <= i1; j++) if (j >= 0 && j < NH) { this.spk[j] += amp; ex = 1; } } else if (i1 < i0) { for (let j = i0; j > i1; j--) if (j >= 0 && j < NH) { this.spk[j] += amp; ex = 1; } }
-        this.spos = pos; const amt = clamp(wCr * 1.6, 0, 1) * 0.02; for (let j = 0; j < NH; j++) { const d = j + 0.5 - pos; this.sw[j] = amt * Math.exp(-d * d / 1.6); } if (ex || amt > 0) this.sex = 1; else if (this.sen < 1e-5) this.sex = 0;
+        this.spos = pos; const amt = clamp(wCr * 1.6, 0, 1) * 3; for (let j = 0; j < NH; j++) { const d = j + 0.5 - pos; this.sw[j] = amt * Math.exp(-d * d / 1.6) * (1 - Math.sqrt(this.sqf[j])); } if (ex || amt > 0) this.sex = 1; else if (this.sen < 1e-5) this.sex = 0;
         e[65] = p[K.strum_level] * 0.9; e[66] = wUp; }
       this.seqTick(p);
       // the strung voice follows the same dials and tools, each added to where it was set
@@ -227,7 +228,7 @@
         if (this.sex) { const cin = core * 0.5, sh = e[66]; let sl = 0, srr = 0, en = 0;
           for (let j = 0; j < NH; j++) { const ex = this.spk[j] + cin * this.sw[j]; this.spk[j] = 0; let y = this.scf[j] * this.s1[j] - this.sqf[j] * this.s2[j] + ex * this.sgf[j]; this.s2[j] = this.s1[j]; this.s1[j] = y; en += y < 0 ? -y : y; const pn = j & 1 ? 0.3 : -0.3; sl += y * (1 - pn); srr += y * (1 + pn);
             const k = j + NH; y = this.scf[k] * this.s1[k] - this.sqf[k] * this.s2[k] + ex * sh * this.sgf[k]; this.s2[k] = this.s1[k]; this.s1[k] = y; en += y < 0 ? -y : y; sl += y * (1 + pn * 2.4) * 0.7; srr += y * (1 - pn * 2.4) * 0.7; }
-          this.sen = en; l += sl * e[65] * 0.4; r += srr * e[65] * 0.4; }
+          this.sen = en; l += tanh(sl * 0.4) * e[65]; r += tanh(srr * 0.4) * e[65]; }
         // a rib breaking: one complex impact
         if (this.nl > 0 || this.fires !== this.pf) { this.pf = this.fires; let live = 0; for (let ci = 0; ci < NC; ci++) { const c = this.cl[ci]; if (!c.live) continue; let imp = 0; if (c.bi < c.bn) { if (c.bc >= c.bt[c.bi]) { imp = c.ba[c.bi]; c.bi++; } c.bc++; }
             let bone = imp * 0.4, en = 0; for (let k = 0; k < 3; k++) { const y = c.rc[k] * c.r1[k] - c.rr[k] * c.r2[k] + imp * c.rg[k] * (k === 0 ? 1 : k === 1 ? 0.6 : 0.4); c.r2[k] = c.r1[k]; c.r1[k] = y; bone += y * 0.35; en += y < 0 ? -y : y; }
@@ -286,7 +287,7 @@
 if (typeof registerProcessor !== 'undefined') registerProcessor('flesh', class extends AudioWorkletProcessor {
   constructor() { super(); const C = globalThis.FleshCore; this.C = C; this.p = C.pDefaults(); this.e = new globalThis.FleshEngine.Flesh(sampleRate, (Math.random() * 4294967295) >>> 0); C.DOTS0().forEach((d, b) => this.e.setDots(b, d)); this.n = 0;
     this.port.onmessage = ev => { const d = ev.data, e = this.e, p = this.p; if (d.type === 'set') { const i = C.PIDX[d.id]; if (i !== undefined) p[i] = d.v; } else if (d.type === 'all') { for (let i = 0; i < d.p.length && i < p.length; i++) p[i] = d.p[i]; }
-      else if (d.type === 'on') e.noteOn(d.n, d.v, p, 0); else if (d.type === 'off') e.noteOff(d.n); else if (d.type === 'panic') e.panic(); else if (d.type === 'tr') e.transpose(d.n); else if (d.type === 'dots') e.setDots(d.bar, d.cells);
+      else if (d.type === 'on') e.noteOn(d.n, d.v, p, 0); else if (d.type === 'off') e.noteOff(d.n); else if (d.type === 'panic') e.hush(); else if (d.type === 'tr') e.transpose(d.n); else if (d.type === 'dots') e.setDots(d.bar, d.cells);
       else if (d.type === 'motion') { const a = []; for (const q of d.pts) a.push(q[0], q[1], q[2]); e.setMotion(d.tool, d.len, a); } else if (d.type === 'hold') e.setHold(d.tool, d.on); else if (d.type === 'seqNew') e.seqNew(); else if (d.type === 'seqMut') e.seqMutate(p); else if (d.type === 'rs') e.seqReset();
       else if (d.type === 'ribs') e.setRibs(d.mask, d.bx, d.by, d.quiet ? null : p); else if (d.type === 'slice') e.slice(d.i); }; }
   process(_, out) { const o = out[0], L = o[0], R = o[1] || o[0]; this.e.process(this.p, L, R, L.length); this.n += L.length; if (this.n >= 1024) { this.n = 0; const v = this.e.viz(); v.type = 'viz'; this.port.postMessage(v); } return true; } });

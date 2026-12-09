@@ -75,7 +75,8 @@ public:
     void panic() { for (auto& o : v) { o.on = 0; o.gate = 0; } old.panic(); qc = 0; snote = -1; }
     void transpose(int s) { tr = s; old.transpose(s); }
     // everything after the voices, emptied: called if a sample ever comes out broken, so the breakage cannot stay in a filter or a delay
-    void flush() { for (int i = 0; i < 6; ++i) { fm[i].a = 0; fm[i].b = 0; sf[i].a = 0; sf[i].b = 0; } for (auto& b : apb) std::fill(b.begin(), b.end(), 0.0);
+    void hush() { panic(); flush(); }
+    void flush() { old.flush(); for (int i = 0; i < 6; ++i) { fm[i].a = 0; fm[i].b = 0; sf[i].a = 0; sf[i].b = 0; } for (auto& b : apb) std::fill(b.begin(), b.end(), 0.0);
         for (int c = 0; c < 2; ++c) { std::fill(tb[c].begin(), tb[c].end(), 0.0); tl[c] = 0; fl[c] = 0; fs[c] = 0; for (auto& z : pz[c]) z = 0; pfb[c] = 0; pfl[c] = 0; std::fill(cb[c].begin(), cb[c].end(), 0.0); cbp[c].a = 0; cbp[c].b = 0; ch[c] = 0; cll[c] = 0; std::fill(kb[c].begin(), kb[c].end(), 0.0); kl[c] = 0; sc1[c] = 0; }
         for (int b = 0; b < NB; ++b) { vb[b].a = 0; vb[b].b = 0; } for (auto& c : cl) { c.live = 0; for (int k = 0; k < 3; ++k) { c.r1[k] = 0; c.r2[k] = 0; } } for (auto& a : art) a.on = 0; na = 0; std::memset(s1, 0, sizeof(s1)); std::memset(s2, 0, sizeof(s2)); std::memset(spk, 0, sizeof(spk)); sen = 0; std::memset(oe, 0, sizeof(oe)); oa = 0; qe = 0; qg = 0; qs = 0; rms = 0; }
 
@@ -164,7 +165,7 @@ public:
             for (int j = 0; j < NH * 2; ++j) { const bool hi = j >= NH; const double h = HARM[hi ? j - NH : j], w = TAU * std::min(sbf * h * (hi ? 2 : 1), sr * 0.42) / sr, rq = std::exp(-1 / (tau * (hi ? 2.2 : 1) / (1 + 0.06 * h) * sr)); scf[j] = 2 * rq * std::cos(w); sqf[j] = rq * rq; sgf[j] = std::sin(w); }
             const double pos = (wx * 0.5 + 0.5) * NH; const int i0 = (int) std::floor(spos), i1 = (int) std::floor(pos); const double amp = clamp(std::fabs(pos - spos) * 2.5, 0.15, 1); int ex = 0;
             if (i1 > i0) { for (int j = i0 + 1; j <= i1; ++j) if (j >= 0 && j < NH) { spk[j] += amp; ex = 1; } } else if (i1 < i0) { for (int j = i0; j > i1; --j) if (j >= 0 && j < NH) { spk[j] += amp; ex = 1; } }
-            spos = pos; const double amt = clamp(wCr * 1.6, 0, 1) * 0.02; for (int j = 0; j < NH; ++j) { const double d = j + 0.5 - pos; sw[j] = amt * std::exp(-d * d / 1.6); } if (ex || amt > 0) sex = 1; else if (sen < 1e-5) sex = 0;
+            spos = pos; const double amt = clamp(wCr * 1.6, 0, 1) * 3; for (int j = 0; j < NH; ++j) { const double d = j + 0.5 - pos; sw[j] = amt * std::exp(-d * d / 1.6) * (1 - std::sqrt(sqf[j])); } if (ex || amt > 0) sex = 1; else if (sen < 1e-5) sex = 0;
             e[65] = p[K::strum_level] * 0.9; e[66] = wUp; }
         seqTick(p);
         // the strung voice follows the same dials and tools, each added to where it was set
@@ -239,7 +240,7 @@ public:
             if (sex) { const double cin = core * 0.5, sh = e[66]; double sl = 0, srr = 0, en = 0;
                 for (int j = 0; j < NH; ++j) { const double ex = spk[j] + cin * sw[j]; spk[j] = 0; double y = scf[j] * s1[j] - sqf[j] * s2[j] + ex * sgf[j]; s2[j] = s1[j]; s1[j] = y; en += y < 0 ? -y : y; const double pn = j & 1 ? 0.3 : -0.3; sl += y * (1 - pn); srr += y * (1 + pn);
                     const int k = j + NH; y = scf[k] * s1[k] - sqf[k] * s2[k] + ex * sh * sgf[k]; s2[k] = s1[k]; s1[k] = y; en += y < 0 ? -y : y; sl += y * (1 + pn * 2.4) * 0.7; srr += y * (1 - pn * 2.4) * 0.7; }
-                sen = en; l += sl * e[65] * 0.4; r += srr * e[65] * 0.4; }
+                sen = en; l += tanhx(sl * 0.4) * e[65]; r += tanhx(srr * 0.4) * e[65]; }
             // a rib breaking: one complex impact
             if (nl > 0 || fires != pf) { pf = fires; int live = 0; for (auto& c : cl) { if (! c.live) continue; double imp = 0; if (c.bi < c.bn) { if (c.bc >= c.bt[c.bi]) { imp = c.ba[c.bi]; c.bi++; } c.bc++; }
                     double bone = imp * 0.4, en = 0; for (int k = 0; k < 3; ++k) { const double y = c.rc[k] * c.r1[k] - c.rr[k] * c.r2[k] + imp * c.rg[k] * (k == 0 ? 1 : k == 1 ? 0.6 : 0.4); c.r2[k] = c.r1[k]; c.r1[k] = y; bone += y * 0.35; en += y < 0 ? -y : y; }
