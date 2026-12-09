@@ -15,11 +15,11 @@ code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:9pt;background:
 .note{border-left:3px solid #c2313f;padding:2pt 0 2pt 9pt;color:#5a504c;margin:6pt 0 9pt}
 </style></head><body>
 <h1>flesh</h1>
-<p style="font-size:8.6pt;letter-spacing:.12em;text-transform:uppercase;color:#5a232c">Quick start · version 0.2</p>
+<p style="font-size:8.6pt;letter-spacing:.12em;text-transform:uppercase;color:#5a232c">Quick start · version 0.3</p>
 <p>flesh is a rib cage you play. Each voice is <b>two oscillators</b> working on each other, heard as a complex pair, a formant or a plain rich wave,
-through a <b>lowpass gate</b>. The voices pass three linked <b>filters</b>, a tuned <b>cavity</b> and thin layers of effects. <b>Broken ribs</b> add clusters of
-cracks; <b>cut organs</b> squelch. You play notes, and you work the body on the screen with four tools while they sound.</p>
-<div class="chain"><div><b>Voice</b>two oscillators, a gate</div><span>+</span><div><b>Fractures</b>clusters of cracks</div><span>+</span><div><b>Organs</b>squeeze, burst, drip</div><span>→</span><div><b>Filters</b>three, linked</div><span>→</span><div><b>FX</b>cavity, wet, crystal, skin, squish</div></div>
+through a <b>lowpass gate</b>. The <b>ribs</b> are tuned resonators you strum. A purple <b>liquid</b> pulses down the cage and bows or rolls on any broken rib
+you have pulled open. A sliced <b>organ</b> lets out a sub-bass. You play notes, and you work the body on the screen with four tools while they sound.</p>
+<div class="chain"><div><b>Voice</b>two oscillators, a gate</div><span>+</span><div><b>Ribs</b>strummed resonators</div><span>+</span><div><b>Breaks</b>bowed or rolled</div><span>+</span><div><b>Organs</b>synced sub-bass</div><span>→</span><div><b>Filters, FX</b>three linked, cavity, layers</div></div>
 
 <h2>Install</h2>
 <ul>
@@ -31,20 +31,24 @@ cracks; <b>cut organs</b> squelch. You play notes, and you work the body on the 
 
 <h2>First sound</h2>
 <ol>
-<li>Pick a <b>tissue</b> on the left. It sets the character of the voice at once: the ratio between its two oscillators, how it folds, where its formant sits, how much sub and breath it has, how long it rings.</li>
+<li>Pick a <b>tissue</b> on the left. It sets the character of the voice at once: the ratio between its two oscillators, how it folds, where its formant sits, how much sub and breath it has, how long it rings. <b>Sinew</b> is different: it is the strung voice of version 0.1, three coupled strings, and follows the same dials and tools.</li>
 <li>Hold a note: the keys on screen (higher on a key is harder), a MIDI keyboard, or the computer keys <code>A W S E D F…</code>. <code>Z</code> and <code>X</code> slide the whole keyboard down and up an octave.</li>
 <li>Pick a <b>tool</b> at the left of the screen (or keys <code>1</code> to <code>4</code>) and work the body while the note sounds. A rib glows red while a note sits on it.</li>
 </ol>
-<table><tr><th style="width:13%">Tool</th><th style="width:40%">What your hand does</th><th>What you hear</th></tr>
-<tr><td><b>pull</b></td><td>Take hold anywhere and stretch. It springs back when you let go.</td><td>Up and down bends the pitch and opens or closes the bite and the gate; sideways widens the stereo spread and the filters' span.</td></tr>
-<tr><td><b>twist</b></td><td>Drag across to wind the cage round its spine; up and down tilts it. Springs back.</td><td>Across slides the second oscillator against the first and moves the formant; up adds fold.</td></tr>
-<tr><td><b>press</b></td><td>Drag down to squash it, sideways to lean it. It stays where you leave it; double-click to release.</td><td>Down is density and darker filters, up is brighter; sideways moves the form (complex, formant, plain).</td></tr>
-<tr><td><b>cut</b></td><td>A ring with a cross shows where a rib will break: click. Drag the blade through an organ to open it. Double-click the ring on anything broken to mend it.</td><td>A broken rib cracks, and from then on adds its cluster of cracks to every note. A cut organ bursts, then squelches under notes.</td></tr></table>
-<p><b>Stress</b> (the number under the screen) builds as you pull, twist and press. When it passes the limit the broken ribs give again and the cut
-organs are wrung: cracks and squelches without a new note. Short quick gestures make trills of them. The higher the rib, the smaller and higher its crack;
-left ribs sound left.</p>
+<p>Every tool does four different things, one for each direction. The four edges of the screen name them for the tool in hand.</p>
+<table><tr><th style="width:11%">Tool</th><th>Up</th><th>Down</th><th>Left</th><th>Right</th></tr>
+<tr><td><b>pull</b><br>springs back</td><td>Bends the pitch up, opens the bite and the gate</td><td>Bends down, closes</td><td>Thickens: the second oscillator pulls off pitch and beats</td><td>Widens the stereo spread and the filters' span</td></tr>
+<tr><td><b>twist</b><br>springs back</td><td>Shimmer: a higher row of ribs that rings longer</td><td>Mutes the ribs</td><td colspan="2">Strums across the ribs. Each one the hand passes is plucked, and the voices leak into the ones under it. The ribs sit on the harmonics of the last note.</td></tr>
+<tr><td><b>press</b><br>stays</td><td>Brighter filters and gate</td><td>Squash: density, darker</td><td>Leans the form toward the complex pair</td><td>Leans it toward the plain wave</td></tr>
+<tr><td><b>cut</b><br>a break's handle</td><td>The break is <b>bowed</b>: low, cello-like, scraping and trembling more the further it is pulled</td><td>The break is <b>rolled on</b> like a mallet, on the note, faster the further it is pulled</td><td>A fifth, then an octave lower</td><td>A fifth, then an octave higher</td></tr></table>
+<p><b>Breaking and mending.</b> With the cut tool a ring shows where a rib will break: click. It makes one impact. A handle appears at the break; drag it away
+from the bone, as in the last row of the table. Nothing sounds until the purple <b>liquid</b> reaches that rib on its way down the cage; it bows or rolls
+there for as long as it is passing. Ribs higher on the cage sound higher. Double-click the handle to mend the rib.</p>
+<p><b>Organs.</b> Drag the blade through one. It lets out a sub-bass, an octave or more under the note, locked to the note's own cycle and bent by the voices, and
+has grown back in about half a second so you can slice it again.</p>
+<p><b>Stress</b> (the number under the screen) builds as you pull, twist and press, and pumps the liquid faster.</p>
 <p><b>Rec motion</b> keeps the next drag and loops it for that tool; a dot on the tool's button shows it has one. <b>Clear</b> removes it.
-Motion loops run in the engine, so they keep playing with the window closed, and they are saved with the project, as is what is broken and cut.</p>
+Motion loops run in the engine, so they keep playing with the window closed, and they are saved with the project, as are the breaks.</p>
 
 <h2>The three dials</h2>
 <p>Drag inside a dial to move its dot (two things at once); drag the ring of ticks, or use the wheel, for the third.</p>
@@ -57,8 +61,9 @@ Motion loops run in the engine, so they keep playing with the window closed, and
 <ul>
 <li><b>Voice</b>: fold, sub, colour (how far the gate opens), ring (the gate's resonance), drift, spread.</li>
 <li><b>Filter</b>: three filters that move together. <b>Low</b> is two lowpasses in a row, <b>formant</b> three bands side by side, <b>high</b> two highpasses. <b>Freq</b> moves all of them, <b>span</b> pushes them apart, <b>quality</b> above the middle makes them ring and below it blends the dry sound back in, <b>centre FM</b> lets the middle one shake the outer two. The small screen shows the curve.</li>
-<li><b>Fractures</b>: brittle (pitch and speed of the cracks), rebound (how the gaps between them close up), splinter (how many), level.</li>
-<li><b>Organs</b>: pressure, viscous, pulp (grit inside), level.</li>
+<li><b>Ribs</b>: ring (how long a strummed rib sounds) and level.</li>
+<li><b>Fractures</b>: flow (how fast the liquid pulses), bow (grit and brightness of the bowing), mallet (hardness of the roll and of the breaking impact), level.</li>
+<li><b>Organs</b>: bend (how far the voices bend the sub-bass through zero), length, drive, level.</li>
 </ul>
 <p>The top bar has the master <b>volume</b> and <b>reset</b>, which asks once more and then returns every control to where it starts and makes the body whole.</p>
 
@@ -74,7 +79,7 @@ the <b>chance</b> controls decide <i>what</i> as the playhead first reaches it, 
 <tr><td><b>hold</b></td><td>Freezes the notes, the rhythm, or both.</td></tr>
 <tr><td><b>gate, accent, ratchet, jitter</b></td><td>Note length, loud hits on strong places, repeats inside a dot, late starts.</td></tr>
 <tr><td><b>new phrase, mutate</b></td><td>Forget everything decided; or re-decide three places.</td></tr></table>
-<p>While it runs, the keys transpose it. In a host, <b>host</b> makes it follow the transport and tempo. Space starts and stops it.</p>
+<p>Bars 2 to 4 each have an <b>on/off</b> switch; a bar that is off is skipped. While it runs, the keys transpose it. In a host, <b>host</b> makes it follow the transport and tempo. Space starts and stops it.</p>
 
 <h2>FX</h2>
 <ul>
@@ -87,7 +92,7 @@ the <b>chance</b> controls decide <i>what</i> as the playhead first reaches it, 
 </ul>
 
 <h2>Menu</h2>
-<p>Presets (fourteen built in; yours are files in <code>Documents/flesh/Presets</code>), the window size from 75 to 200 percent (or drag the grip in the bottom right corner), and MIDI learn:
+<p>Presets (fifteen built in; yours are files in <code>Documents/flesh/Presets</code>), the window size from 75 to 200 percent (or drag the grip in the bottom right corner), and MIDI learn:
 press <b>learn a control</b>, move something on screen, then move a knob on your controller. Every control is also a host parameter.
 Shift is fine control on any slider; double-click puts a control back where it started.</p>
 <p class="note">Made by De-Pattern. depatterning.gumroad.com</p>

@@ -12,7 +12,7 @@ def font(f):
 h = rd('index.html')
 fonts = "@font-face{font-family:'Inter Tight';src:url(%s);font-weight:100 900;font-style:normal}\n@font-face{font-family:Newsreader;src:url(%s);font-weight:200 800;font-style:italic}" % (font('InterTight.ttf'), font('Newsreader-Italic.ttf'))
 h = re.sub(r'/\*FONTS\*/.*?/\*/FONTS\*/', lambda m: fonts, h, flags=re.S)
-core, eng = rd('core.js'), rd('engine.js')
+core, eng = rd('core.js'), rd('old_core.js') + '\n' + rd('old_engine.js') + '\n' + rd('engine.js')
 assert '</script' not in core + eng + rd('app.js') + rd('bridge.js') + rd('model.js')
 scripts = '<script type="text/plain" id="srcCore">%s</script>\n<script type="text/plain" id="srcEngine">%s</script>\n<script>%s</script>\n<script>%s</script>\n<script>%s</script>\n<script>%s</script>\n<script>%s</script>' % (core, eng, core, eng, rd('model.js'), rd('bridge.js'), rd('app.js'))
 h = re.sub(r'<!--SCRIPTS-->.*?<!--/SCRIPTS-->', lambda m: scripts, h, flags=re.S)

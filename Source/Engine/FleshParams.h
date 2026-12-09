@@ -10,13 +10,13 @@ namespace K { enum {
     pull_x, pull_y, twist_x, twist_y, press_x, press_y, cut_x, cut_y, fold, sub,
     colour, ring, drift, spread, volume, sis_mode, sis_freq, sis_span, sis_q, sis_fm,
     sis_mix, cav_mode, cav_amount, cav_ring, cav_tilt, cav_membrane, cav_tube, cav_air, cav_dampen, sw_on,
-    sw_rate, sw_depth, sw_colour, sw_glass, sw_motion, sw_mix, bone_brittle, bone_rebound, bone_splinter, bone_level,
-    ves_pressure, ves_viscous, ves_pulp, ves_level, voc_on, voc_source, voc_depth, voc_shift, voc_rate, voc_mix,
-    cry_on, cry_time, cry_pitch, cry_fb, cry_crush, cry_band, cry_mix, comb_on, comb_tune, comb_fb,
-    comb_damp, comb_mix, comp_on, comp_squish, comp_rel, comp_mix, seq_run, seq_tempo, seq_clock, seq_auto,
-    seq_root, seq_scale, seq_dens, seq_range, seq_drift, seq_memory, seq_center, seq_feel, seq_gate, seq_lock,
-    seq_accent, seq_ratchet, seq_jitter, bar1_rate, bar1_len, bar2_rate, bar2_len, bar3_rate, bar3_len, bar4_rate,
-    bar4_len,
+    sw_rate, sw_depth, sw_colour, sw_glass, sw_motion, sw_mix, bone_flow, bone_bow, bone_mallet, bone_level,
+    strum_ring, strum_level, ves_pressure, ves_viscous, ves_pulp, ves_level, voc_on, voc_source, voc_depth, voc_shift,
+    voc_rate, voc_mix, cry_on, cry_time, cry_pitch, cry_fb, cry_crush, cry_band, cry_mix, comb_on,
+    comb_tune, comb_fb, comb_damp, comb_mix, comp_on, comp_squish, comp_rel, comp_mix, seq_run, seq_tempo,
+    seq_clock, seq_auto, seq_root, seq_scale, seq_dens, seq_range, seq_drift, seq_memory, seq_center, seq_feel,
+    seq_gate, seq_lock, seq_accent, seq_ratchet, seq_jitter, bar1_rate, bar1_len, bar2_rate, bar2_len, bar3_rate,
+    bar3_len, bar4_rate, bar4_len, bar2_on, bar3_on, bar4_on,
     count }; }
 enum { kNumParams = K::count };
 inline const ParamDef* paramDefs() { static const ParamDef d[kNumParams] = {
@@ -66,10 +66,12 @@ inline const ParamDef* paramDefs() { static const ParamDef d[kNumParams] = {
     { "sw.glass", "Swell glass", 0.0f, 1.0f, kLin, 0.4f },
     { "sw.motion", "Swell motion", 0.0f, 1.0f, kLin, 0.3f },
     { "sw.mix", "Swell amount", 0.0f, 1.0f, kLin, 0.3f },
-    { "bone.brittle", "Fractures brittle", 0.0f, 1.0f, kLin, 0.55f },
-    { "bone.rebound", "Fractures rebound", 0.0f, 1.0f, kLin, 0.5f },
-    { "bone.splinter", "Fractures splinter", 0.0f, 1.0f, kLin, 0.45f },
+    { "bone.flow", "Fractures flow", 0.0f, 1.0f, kLin, 0.45f },
+    { "bone.bow", "Fractures bow", 0.0f, 1.0f, kLin, 0.5f },
+    { "bone.mallet", "Fractures mallet", 0.0f, 1.0f, kLin, 0.5f },
     { "bone.level", "Fractures level", 0.0f, 1.0f, kLin, 0.7f },
+    { "strum.ring", "Ribs ring", 0.0f, 1.0f, kLin, 0.5f },
+    { "strum.level", "Ribs level", 0.0f, 1.0f, kLin, 0.6f },
     { "ves.pressure", "Organs pressure", 0.0f, 1.0f, kLin, 0.55f },
     { "ves.viscous", "Organs viscous", 0.0f, 1.0f, kLin, 0.6f },
     { "ves.pulp", "Organs pulp", 0.0f, 1.0f, kLin, 0.4f },
@@ -120,7 +122,10 @@ inline const ParamDef* paramDefs() { static const ParamDef d[kNumParams] = {
     { "bar3.rate", "Bar 3 rate", 0.0f, 6.0f, kStep, 3.0f },
     { "bar3.len", "Bar 3 length", 1.0f, 16.0f, kStep, 16.0f },
     { "bar4.rate", "Bar 4 rate", 0.0f, 6.0f, kStep, 3.0f },
-    { "bar4.len", "Bar 4 length", 1.0f, 16.0f, kStep, 16.0f } };
+    { "bar4.len", "Bar 4 length", 1.0f, 16.0f, kStep, 16.0f },
+    { "bar2.on", "Bar 2 on", 0.0f, 1.0f, kStep, 1.0f },
+    { "bar3.on", "Bar 3 on", 0.0f, 1.0f, kStep, 1.0f },
+    { "bar4.on", "Bar 4 on", 0.0f, 1.0f, kStep, 1.0f } };
     return d; }
 // tissue rows as in core.js; the two names are left as zeros so the columns keep their numbers
 static const double TIS[8][11] = {

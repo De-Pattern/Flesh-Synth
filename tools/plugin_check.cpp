@@ -31,12 +31,12 @@ int main() {
     juce::MidiBuffer cc2; cc2.addEvent(juce::MidiMessage::controllerEvent(1, 74, 0), 0); run(*p, 30, &cc2); check(p->value(K::cav_amount) < 0.01f, "and back down");
 
     // a recorded tug, with no window anywhere: the tension follows it, connectors give again, the parameter under it stays
-    p->handleUiMessage(msg(R"({"type":"ribs","mask":[0,0,1,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"u":[0,0,0.4,0,0,0.7],"quiet":0})")); run(*p, 4); check(viz(*p).fires == 2, "two ribs broken by hand crack at once: " + juce::String(viz(*p).fires));
+    p->handleUiMessage(msg(R"({"type":"ribs","mask":[0,0,1,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"u":[0,0,0.4,0,0,0.7],"bx":[0,0,0,0,0,0.5],"by":[0,0,0.8,0,0,-0.6],"quiet":0})")); run(*p, 4); check(viz(*p).fires == 2, "two ribs broken by hand crack at once: " + juce::String(viz(*p).fires));
     const int snaps0 = viz(*p).fires;
     p->handleUiMessage(msg(R"({"type":"motion","tool":0,"len":1.2,"pts":[[0,0,-1],[0.3,0,1],[0.6,0,-1],[0.9,0,1],[1.2,0,-1]]})"));
     double lo = 9, hi = -9; for (int i = 0; i < 80; ++i) { run(*p, 4); const auto v = viz(*p); lo = std::min(lo, v.ty[0]); hi = std::max(hi, v.ty[0]); }
     check(viz(*p).mon[0] == 1 && hi > 0.6 && lo < -0.6, "a recorded pull bends it with no window: " + juce::String(lo, 2) + " to " + juce::String(hi, 2));
-    check(viz(*p).fires > snaps0 + 2, "and the broken ribs give again under it: " + juce::String(viz(*p).fires - snaps0) + " snaps");
+    check(viz(*p).fires > snaps0, "and the liquid crosses the opened breaks meanwhile: " + juce::String(viz(*p).fires - snaps0) + " times");
     check(std::abs(p->value(K::pull_y)) < 1e-6f, "the parameter under the motion stays where it was");
     set(*p, "pull.y", 0.5f); p->handleUiMessage(msg(R"({"type":"hold","tool":0,"on":1})")); run(*p, 40); check(std::abs(viz(*p).ty[0] - 0.5) < 0.05, "holding the tool takes over from its motion");
     p->handleUiMessage(msg(R"({"type":"hold","tool":0,"on":0})")); p->handleUiMessage(msg(R"({"type":"motion","tool":0,"len":0,"pts":[]})")); set(*p, "pull.y", 0); run(*p, 40); check(viz(*p).mon[0] == 0 && std::abs(viz(*p).ty[0]) < 0.05, "clearing it stops it");
@@ -54,13 +54,13 @@ int main() {
     // the state: parameters, dots, motion, controls and the name survive a save and a load into a fresh instance
     set(*p, "tissue", 6); set(*p, "cry.time", 0.77f); set(*p, "bar3.len", 9); p->handleUiMessage(msg(R"({"type":"name","name":"Gristle"})"));
     p->handleUiMessage(msg(R"({"type":"motion","tool":2,"len":0.9,"pts":[[0,-1,0],[0.3,1,0],[0.6,-1,0],[0.9,1,0]]})")); run(*p, 4);
-    p->handleUiMessage(msg(R"({"type":"orgs","mask":[0,1,0,0],"quiet":0})")); run(*p, 4); check(viz(*p).pops >= 1, "an organ cut by hand bursts");
+    p->handleUiMessage(msg(R"({"type":"slice","i":1})")); run(*p, 4); check(viz(*p).pops == 1 && viz(*p).og[1] > 0.5, "a sliced organ sounds");
     juce::MemoryBlock mb; p->getStateInformation(mb); auto q = make(); q->setStateInformation(mb.getData(), (int) mb.getSize()); run(*q, 4);
     check(std::abs(q->value(K::tissue) - 6) < 1e-6f && std::abs(q->value(K::cry_time) - 0.77f) < 1e-3f && std::abs(q->value(K::bar3_len) - 9) < 1e-6f, "parameters come back");
     const auto st = q->fullState();
     check(st["dots"][0].size() == 3 && int(st["dots"][0][1]) == 96, "the dots come back"); check(st["motion"][2].isObject() && st["motion"][2]["pts"].size() == 4 && ! st["motion"][0].isObject(), "the recorded motion comes back");
     check(int(st["cc"]["cav.amount"]) == 74, "the taught control comes back"); check(st["name"].toString() == "Gristle", "the name comes back"); check(viz(*q).mon[2] == 1, "and the motion is playing again");
-    check(int(st["body"]["ribs"][2]) == 1 && int(st["body"]["ribs"][3]) == 0 && std::abs(double(st["body"]["ribU"][5]) - 0.7) < 1e-6 && int(st["body"]["orgs"][1]) == 1, "what was broken and cut comes back"); check(q->engine.nrib == 2 && q->engine.norg == 1 && viz(*q).fires == 0, "and the engine has it, without a sound");
+    check(int(st["body"]["ribs"][2]) == 1 && int(st["body"]["ribs"][3]) == 0 && std::abs(double(st["body"]["ribU"][5]) - 0.7) < 1e-6 && std::abs(double(st["body"]["by"][5]) + 0.6) < 1e-6 && std::abs(double(st["body"]["bx"][5]) - 0.5) < 1e-6, "what was broken, and how far it was pulled open, comes back"); check(q->engine.nrib == 2 && std::abs(q->engine.rby[2] - 0.8) < 1e-6, "and the engine has it");
     // nothing broken at the extremes
     for (int i = 0; i < kNumParams; ++i) q->getParameters()[i]->setValueNotifyingHost(1.0f); q->getParameters()[K::seq_clock]->setValueNotifyingHost(0.0f);
     juce::MidiBuffer many; for (int n = 0; n < 12; ++n) many.addEvent(juce::MidiMessage::noteOn(1, 36 + n * 5, 1.0f), n * 10); { juce::AudioBuffer<float> b(2, 256); bool bad = false; float pk = 0; for (int i = 0; i < 600; ++i) { b.clear(); q->processBlock(b, many); many.clear(); for (int s = 0; s < 256; ++s) { const float x = b.getSample(0, s); if (! (x == x)) bad = true; pk = std::max(pk, std::abs(x)); } } check(! bad && pk <= 1.001f, "every parameter at its top: bounded, peak " + juce::String(pk, 3)); }

@@ -59,6 +59,8 @@ input{font:inherit}
 .bar .r{display:flex;align-items:center;gap:6px;font:500 8.5px 'Inter Tight';letter-spacing:.13em;text-transform:uppercase;color:#8c8c93}
 .bar .r span{width:40px}.bar .r b{font:italic 400 17px Newsreader,serif;color:#f1f1f3;width:34px;text-align:center;letter-spacing:0;text-transform:none}
 .bar .r button{width:20px;height:20px;border:1px solid #3a3a40;border-radius:6px;color:#d8d8dc;font-size:12px;line-height:1}
+.bar .r button.sw{width:44px;font:500 8.5px 'Inter Tight';letter-spacing:.13em;text-transform:uppercase}.bar .r button.sw[aria-pressed=true]{background:#f1f1f3;color:#060607;border-color:#f1f1f3}.bar.off .r b,.bar.off .r span{opacity:.35}
+#right{gap:4px}#right .box{padding-top:7px;padding-bottom:7px}
 #srow{display:flex;align-items:center;gap:12px;height:40px;flex:none}
 /* fx page */
 #fx{gap:24px}.fxb{flex:1;display:flex;flex-direction:column;gap:10px}.fxb .box{padding:14px 16px;display:flex;flex-direction:column;gap:6px}.fxb p{font:italic 400 16px/1.35 Newsreader,serif;color:var(--lab);margin:0 0 6px}
@@ -83,13 +85,14 @@ input{font:inherit}
 <div class="page on" id="body">
 <div id="left"><div class="lab">tissue</div><div id="mats"></div><div class="lab" style="margin-top:8px">voice</div><div id="vs"></div></div>
 <div id="mid"><div id="screen" class="scr"><canvas id="cv"></canvas><div id="tools"></div>
-<div class="cl" id="cx0" style="left:54px;bottom:10px"></div><div class="cl" id="cx1" style="right:14px;bottom:10px"></div><div class="cl" id="cy1" style="right:14px;top:12px"></div><div class="cl" id="cst" style="left:50%;bottom:10px;width:260px;margin-left:-130px;text-align:center"></div></div>
+<div class="cl" id="cx0" style="left:54px;bottom:10px"></div><div class="cl" id="cx1" style="right:14px;bottom:10px;text-align:right"></div><div class="cl" id="cy1" style="left:50%;top:12px;width:240px;margin-left:-120px;text-align:center"></div><div class="cl" id="cy0" style="left:50%;bottom:10px;width:240px;margin-left:-120px;text-align:center"></div><div class="cl" id="cst" style="right:14px;top:12px;width:230px;text-align:right;color:var(--dim)"></div></div>
 <div id="row"><div class="lab">tool</div><div class="num" id="rTool" style="width:60px">pull</div><div class="lab" id="rAx" style="width:76px">tension</div><div class="num" id="rVal" style="width:40px;text-align:right">50</div>
 <div class="lab" style="margin-left:14px">stress</div><div class="num" id="rStress" style="width:40px;text-align:right">0</div><div style="flex:1"></div><button class="chip" id="bRec" style="width:112px">rec motion</button><button class="chip" id="bClr" style="width:66px">clear</button></div>
 <div id="dials"></div><div id="keys"></div></div>
 <div id="right"><div class="hd"><div class="lab">filter</div></div><div class="box"><canvas id="fd"></canvas><div class="seg" id="sisMode" style="margin-bottom:5px"></div><div id="sss"></div></div>
+<div class="hd"><div class="lab">ribs</div></div><div class="box"><div id="rbs"></div></div>
 <div class="hd"><div class="lab">fractures</div><div class="lab" id="rRibs" style="width:70px;text-align:right;color:var(--dim)">0 broken</div></div><div class="box"><div id="bns"></div></div>
-<div class="hd"><div class="lab">organs</div><div class="lab" id="rOrgs" style="width:70px;text-align:right;color:var(--dim)">0 cut</div></div><div class="box"><div id="vcs"></div></div></div>
+<div class="hd"><div class="lab">organs</div></div><div class="box"><div id="vcs"></div></div></div>
 </div>
 
 <div class="page" id="seq">
@@ -108,6 +111,8 @@ input{font:inherit}
 </div>
 <!--SCRIPTS-->
 <script src="core.js" data-src="core.js"></script>
+<script src="old_core.js"></script>
+<script src="old_engine.js"></script>
 <script src="engine.js" data-src="engine.js"></script>
 <script src="model.js"></script>
 <script src="bridge.js"></script>

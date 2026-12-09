@@ -2,11 +2,15 @@
 // complex pair (one bends the other's phase, then the result is folded), as a formant (each cycle of the first lets out one shaped pulse
 // whose length is the formant), and as a plain rich wave with a sub-octave and breath. Each voice then passes a lowpass gate that opens and
 // closes like a lamp and a cell. The sum goes through three linked filters, a tuned cavity with a twelve-stage swell, three thin layers
-// (wet, crystal, skin) and a limiter that squashes. Broken ribs add clusters of cracks to every note; cut organs add a wet squelch.
+// (wet, crystal, skin) and a limiter that squashes. The twelve pairs of ribs are a row of tuned resonators that twist strums across.
+// A liquid pulses down the cage; where it crosses a broken rib whose break has been pulled open it bows (pulled up) or rolls like a mallet
+// (pulled down). A sliced organ lets out a sub-bass locked to the lead voice and bent through zero by the voices themselves.
+// The Sinew tissue is the strung voice of 0.1, its engine kept whole in Old/.
 // This file is ui/engine.js line for line: the same numbers in the same order, the same random draws in the same order, so the plugin
 // and the page make the same sound. tools/engine_check compares the two.
 #pragma once
 #include "FleshParams.h"
+#include "Old/FleshEngine1.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
@@ -16,7 +20,10 @@
 namespace flesh {
 constexpr double TAU = 6.283185307179586;
 constexpr double PI = 3.141592653589793;
-enum { NV = 8, CT = 32, NB = 48, NQ = 12, NC = 10, NT = 4, NR = 24, NO = 4, CB = 262144, CM = CB - 1, QN = 48, MP = 512 };
+enum { NV = 8, CT = 32, NB = 48, NQ = 12, NC = 10, NT = 4, NR = 24, NO = 4, NA = 6, NH = 12, OBN = 4096, CB = 262144, CM = CB - 1, QN = 48, MP = 512 };
+static const double HARM[12] = { 1, 2, 3, 4, 5, 6, 8, 9, 10, 12, 15, 16 };
+static const int ODIV[4] = { 2, 4, 3, 8 };
+static const int IV[5] = { -12, -5, 0, 7, 12 };
 inline double clamp(double v, double a, double b) { return v < a ? a : v > b ? b : v; }
 inline int clampi(int v, int a, int b) { return v < a ? a : v > b ? b : v; }
 inline double jsround(double x) { return std::floor(x + 0.5); }   // Math.round
@@ -28,9 +35,11 @@ struct Svf { double a = 0, b = 0, g = 0, k = 1, a1 = 0, a2 = 0, a3 = 0, bp = 0, 
     double run(double x) { const double v3 = x - b, v1 = a1 * a + a2 * v3, v2 = b + a2 * a + a3 * v3; a = 2 * v1 - a; b = 2 * v2 - b; bp = v1; lp = v2; hp = x - k * v1 - v2; return v1; } };
 struct Voice { int on = 0, gate = 0, note = 60; double vel = 0, age = 0, f = 220, pa = 0, pb = 0, ps = 0, fbb = 0, env = 0; int st = 0; double vac = 0; Svf lpg; double pan = 0, drift = 0; int seq = 0; double ia = 0, ib = 0, fr = 1, idx = 0, fd = 1, amp = 0, nz = 0; };
 struct Cluster { int bt[NQ] {}; double ba[NQ] {}; int bn = 0, bi = 0, bc = 0; double r1[3] {}, r2[3] {}, rc[3] {}, rr[3] {}, rg[3] {}, pan = 0; int live = 0; };
+// one bowing or one roll at a broken rib, while the liquid is in the break
+struct Art { int on = 0, type = 0, rib = 0, t = 0, len = 1; double dep = 0, pan = 0, ph = 0, inc = 0; int hc = 0, hi = 1, alt = 0; double r1 = 0, r2 = 0, r3 = 0, r4 = 0, c1 = 0, q1 = 0, g1 = 0, c2 = 0, q2 = 0, g2 = 0; Svf sv, ss; double lfo = 0, lr = 0, nz = 0; };
 
 // what the window draws from
-struct Viz { double rms = 0; int act = 0; double stress = 0; int fires = 0, pops = 0; double T = 0, th = 0, gv = 0, ping = 0, gr = 0, tx[NT] {}, ty[NT] {}; int mon[NT] {}; double mt[NT] {}; int vn[NV] {}; double va[NV] {}, sis[2] {}; int sb = 0; double sc = 0; int si = -1, sstep = 0, run = 0; float bands[NB] {}; int ph[256] {}; unsigned char on[256] {}; };
+struct Viz { double rms = 0; int act = 0; double stress = 0; int fires = 0, pops = 0; double T = 0, th = 0, lq = 0, sp = 6, sn = 0, og[NO] {}; int ab[NR] {}; double ping = 0, gr = 0, tx[NT] {}, ty[NT] {}; int mon[NT] {}; double mt[NT] {}; int vn[NV] {}; double va[NV] {}, sis[2] {}; int sb = 0; double sc = 0; int si = -1, sstep = 0, run = 0; float bands[NB] {}; int ph[256] {}; unsigned char on[256] {}; };
 
 class Flesh {
 public:
@@ -38,8 +47,10 @@ public:
     void prepare(double sampleRate, uint32_t seed) { sr = sampleRate; rng.seed(seed ? seed : 0x9E3779B9u); for (auto& o : v) { o = Voice(); } ct = 0; tr = 0;
         for (int i = 0; i < NT; ++i) { tx[i] = ty[i] = mlen[i] = mt[i] = 0; mn[i] = mon[i] = mh[i] = 0; mpts[i].assign(MP * 3, 0.0); }
         thp = th = T = pT = pTw = pPr = stress = 0; fires = pops = 0; lastF = 220; rms = 0; act = 0;
-        std::memset(ribs, 0, sizeof(ribs)); std::memset(orgs, 0, sizeof(orgs)); nrib = norg = 0; for (auto& c : cl) { c = Cluster(); } cn = 0; rr = 0; nl = 0; pf = 0;
-        gv = 0; gd = 0.999; g1 = Svf(); g2 = Svf(); gpop = 0; gpf = 0; std::memset(gdt, 0, sizeof(gdt)); gdn = 0; gdc = 0; gdr = 0; gdf = 0;
+        std::memset(ribs, 0, sizeof(ribs)); std::memset(rbx, 0, sizeof(rbx)); std::memset(rby, 0, sizeof(rby)); nrib = 0; for (auto& c : cl) { c = Cluster(); } cn = 0; nl = 0; pf = 0;
+        lq = 0; for (auto& a : art) { a = Art(); } an = 0; na = 0;
+        std::memset(s1, 0, sizeof(s1)); std::memset(s2, 0, sizeof(s2)); std::memset(scf, 0, sizeof(scf)); std::memset(sqf, 0, sizeof(sqf)); std::memset(sgf, 0, sizeof(sgf)); std::memset(sw, 0, sizeof(sw)); std::memset(spk, 0, sizeof(spk)); spos = 6; sen = 0; sex = 0;
+        std::memset(oe, 0, sizeof(oe)); std::memset(oat, 0, sizeof(oat)); std::memset(od, 0, sizeof(od)); oa = 0; lead = 0; lp = 0; lc = 0;
         for (auto& f : sf) { f = Svf(); } std::memset(sg, 0, sizeof(sg)); sc1[0] = sc1[1] = 0;
         for (auto& f : fm) { f = Svf(); } for (auto& b : apb) { b.assign(1024, 0.0); } api = 0; for (auto& b : tb) { b.assign(2048, 0.0); } tl[0] = tl[1] = fl[0] = fl[1] = fs[0] = fs[1] = 0;
         std::memset(pz, 0, sizeof(pz)); pfb[0] = pfb[1] = pfl[0] = pfl[1] = 0; pph = prn = prt = prc = ping = 0; pa[0] = pa[1] = 0;
@@ -48,43 +59,52 @@ public:
         qe = qg = qs = gr = 0;
         std::memset(dots, 0, sizeof(dots)); std::memset(dn, 0, sizeof(dn)); sb = 0; sc = 0; sp = 0; srun = 0; hostBpm = 0; hostOn = 0; std::memset(sdeg, 0, sizeof(sdeg)); std::memset(son, 0, sizeof(son)); std::memset(svel, 0, sizeof(svel)); std::memset(srat, 0, sizeof(srat));
         std::memset(smic, 0, sizeof(smic)); std::memset(sgot, 0, sizeof(sgot)); slast = 0; srng.seed((seed ? seed : 1u) ^ 0x85EBCA6Bu); qc = 0; snote = -1; si = -1; sstep = 0;
+        // the strung voice of 0.1, for the Sinew tissue: its engine whole, set as the sound it was liked at, its effects off
+        { uint32_t s1x = (seed ? seed : 1u) ^ 0x51ED270Bu; if (! s1x) s1x = 1; old.prepare(sr, s1x); namespace K1 = flesh1::K; for (int i = 0; i < flesh1::kNumParams; ++i) op[i] = flesh1::paramDefs()[i].def; ob[0].assign(OBN, 0.0); ob[1].assign(OBN, 0.0); oact = 0;
+          op[K1::tissue] = 5; op[K1::volume] = 0.65; op[K1::cav_amount] = 0; op[K1::cav_ring] = 0.5; op[K1::cav_membrane] = 0.5; op[K1::cav_tube] = 0; op[K1::cav_air] = 0.52; op[K1::cav_dampen] = 0.74; op[K1::cav_spread] = 0.54; op[K1::cav_mode] = 1; op[K1::sw_on] = 0;
+          op[K1::bone_brittle] = 0.49; op[K1::bone_rebound] = 0.28; op[K1::bone_splinter] = 0.57; op[K1::ves_pressure] = 0.4; op[K1::ves_viscous] = 0; op[K1::ves_pulp] = 0.4; }
         std::memset(e, 0, sizeof(e)); const int d0[4] = { 0, 64, 128, 192 }; setDots(0, d0, 4); }
 
     // ---- notes
     int alloc() { int b = 0; double bs = 1e9; for (int i = 0; i < NV; ++i) { const Voice& o = v[i]; if (! o.on) return i; const double s = (o.gate ? 2 : 0) + o.vac - o.age * 1e-7; if (s < bs) { bs = s; b = i; } } return b; }
-    void noteOn(int n, double vel, const double* p, int seq = 0) { int vi = -1; for (int i = 0; i < NV; ++i) if (v[i].on && v[i].note == n && v[i].gate) vi = i; if (vi < 0) vi = alloc(); Voice& o = v[vi];
+    void noteOn(int n, double vel, const double* p, int seq = 0) { if ((int) jsround(p[K::tissue]) == 1) { old.noteOn(n, vel, op, seq); oact = 1; lastF = 440 * std::pow(2, (n + (seq ? tr : 0) - 69) / 12.0); return; } int vi = -1; for (int i = 0; i < NV; ++i) if (v[i].on && v[i].note == n && v[i].gate) vi = i; if (vi < 0) vi = alloc(); Voice& o = v[vi];
         if (! o.on) { o.env = 0; o.vac = 0; o.lpg.a = 0; o.lpg.b = 0; o.pa = 0; o.pb = 0; o.ps = 0; o.fbb = 0; }
         o.on = 1; o.gate = 1; o.st = 0; o.note = n; o.vel = vel; o.age = 0; o.seq = seq ? 1 : 0; o.pan = std::fmod(vi * 0.381966, 1.0) - 0.5; o.drift = rng.next() * 2 - 1; setVoice(o, p); lastF = o.f;
-        // every broken rib answers the note with its own cluster of cracks (at most four a note, taken in turn); cut organs squelch
-        if (nrib > 0) { int fired = 0; for (int k = 0; k < NR && fired < 4; ++k) { rr = (rr + 1) % NR; if (ribs[rr]) { crack(rr, vel * (0.75 + 0.2 * p[K::snap_x]), p, 1); fired++; } } }
-        if (norg > 0) squeeze(vel * (0.5 + 0.5 * norg / NO), p, 0); }
-    void noteOff(int n) { for (auto& o : v) if (o.on && o.note == n) { o.gate = 0; o.st = 2; } }
-    void panic() { for (auto& o : v) { o.on = 0; o.gate = 0; } qc = 0; snote = -1; }
-    void transpose(int s) { tr = s; }
+        lead = vi; }
+    void noteOff(int n) { for (auto& o : v) if (o.on && o.note == n) { o.gate = 0; o.st = 2; } if (oact) old.noteOff(n); }
+    void panic() { for (auto& o : v) { o.on = 0; o.gate = 0; } old.panic(); qc = 0; snote = -1; }
+    void transpose(int s) { tr = s; old.transpose(s); }
     // everything after the voices, emptied: called if a sample ever comes out broken, so the breakage cannot stay in a filter or a delay
     void flush() { for (int i = 0; i < 6; ++i) { fm[i].a = 0; fm[i].b = 0; sf[i].a = 0; sf[i].b = 0; } for (auto& b : apb) std::fill(b.begin(), b.end(), 0.0);
         for (int c = 0; c < 2; ++c) { std::fill(tb[c].begin(), tb[c].end(), 0.0); tl[c] = 0; fl[c] = 0; fs[c] = 0; for (auto& z : pz[c]) z = 0; pfb[c] = 0; pfl[c] = 0; std::fill(cb[c].begin(), cb[c].end(), 0.0); cbp[c].a = 0; cbp[c].b = 0; ch[c] = 0; cll[c] = 0; std::fill(kb[c].begin(), kb[c].end(), 0.0); kl[c] = 0; sc1[c] = 0; }
-        for (int b = 0; b < NB; ++b) { vb[b].a = 0; vb[b].b = 0; } for (auto& c : cl) { c.live = 0; for (int k = 0; k < 3; ++k) { c.r1[k] = 0; c.r2[k] = 0; } } g1.a = 0; g1.b = 0; g2.a = 0; g2.b = 0; gv = 0; gpop = 0; gdr = 0; qe = 0; qg = 0; qs = 0; rms = 0; }
+        for (int b = 0; b < NB; ++b) { vb[b].a = 0; vb[b].b = 0; } for (auto& c : cl) { c.live = 0; for (int k = 0; k < 3; ++k) { c.r1[k] = 0; c.r2[k] = 0; } } for (auto& a : art) a.on = 0; na = 0; std::memset(s1, 0, sizeof(s1)); std::memset(s2, 0, sizeof(s2)); std::memset(spk, 0, sizeof(spk)); sen = 0; std::memset(oe, 0, sizeof(oe)); oa = 0; qe = 0; qg = 0; qs = 0; rms = 0; }
 
-    // a rib gives: a quick run of impulses, the gaps closing as it rebounds, each setting three splinters ringing. The higher the rib
-    // the smaller and higher it sounds; left ribs sound left. One slot of ten is taken in turn.
-    void crack(int rib, double force, const double* p, int fresh) { Cluster& c = cl[cn]; cn = (cn + 1) % NC; const int row = rib >> 1, side = rib & 1 ? 1 : -1; const double br = clamp(p[K::bone_brittle] + 0.35 * tx[3], 0, 1), spl = clamp(p[K::bone_splinter] + 0.4 * ty[3], 0, 1), reb = p[K::bone_rebound];
-        force = clamp(force, 0, 1.3); int n = 1 + (int) std::floor(spl * 9 * (0.6 + 0.4 * force) + rng.next() * 1.5); if (n > NQ) n = NQ;
-        const double t0 = sr * (0.0005 + 0.014 * (1 - br) * (0.4 + 0.6 * reb)) * (0.7 + 0.6 * rng.next()), r = 0.9 - 0.5 * reb; double t = 0; if (! fresh) t = std::floor(rng.next() * 64); double gap = t0;
+    // a rib breaks: one impact made of a quick run of impulses, the gaps closing as it rebounds, too fast to hear as a rhythm, each
+    // setting three splinters ringing. It sounds once, when the rib is broken, and never again.
+    void crack(int rib, double force, const double* p) { Cluster& c = cl[cn]; cn = (cn + 1) % NC; const int row = rib >> 1, side = rib & 1 ? 1 : -1; const double br = clamp(0.45 + 0.4 * p[K::bone_mallet], 0, 1), reb = 0.6;
+        force = clamp(force, 0, 1.3); int n = 4 + (int) std::floor(rng.next() * 3.5); if (n > NQ) n = NQ;
+        const double t0 = sr * (0.0005 + 0.009 * (1 - br) * (0.4 + 0.6 * reb)) * (0.7 + 0.6 * rng.next()), r = 0.9 - 0.5 * reb; double t = 0, gap = t0;
         for (int k = 0; k < n; ++k) { c.bt[k] = (int) std::floor(t); c.ba[k] = force * std::pow(0.86, k) * (0.6 + 0.8 * rng.next()) * (k % 2 ? -1 : 1); t += gap * (rng.next() < 0.2 ? 1.9 : 1) + 1; gap *= r; if (gap < 24) gap = 24 + rng.next() * 30; }
         c.bn = n; c.bi = 0; c.bc = 0; c.live = 1; c.pan = side * (0.25 + 0.04 * row);
         const double f0 = (1100 + 190 * (11 - row)) * std::pow(2, (br - 0.5) * 2.2), tau = 0.004 + 0.03 * (1 - br) * (1 - br); double rat[3]; rat[0] = 1; rat[1] = 2.32 + 0.2 * rng.next(); rat[2] = 3.86 + 0.5 * rng.next();
         for (int i = 0; i < 3; ++i) { const double w = TAU * clamp(f0 * rat[i], 80, sr * 0.42) / sr, rq = std::exp(-1 / (tau * (1 - 0.25 * i) * sr)); c.rc[i] = 2 * rq * std::cos(w); c.rr[i] = rq * rq; c.rg[i] = std::sin(w); }
         fires++; }
-    // the cut organs are squeezed: pressure that leaks away; hard enough, or when one is first cut, it bursts and drips
-    void squeeze(double vel, const double* p, int burst) { const double cy = 0.5 + 0.5 * ty[2], P = clamp(vel * (0.3 + 0.7 * p[K::ves_pressure]) * (0.7 + 0.5 * cy), 0, 1.2), vis = p[K::ves_viscous]; if (P > gv) gv = P; gd = std::exp(-1 / ((0.03 + 0.5 * vis * vis) * sr));
-        if (burst || P > 0.95) { gpop = 1; gpf = 0; gdn = 2 + (int) std::floor(rng.next() * 4); double t = 0; for (int i = 0; i < gdn; ++i) { t += sr * (0.07 + 0.3 * rng.next()); gdt[i] = (int) std::floor(t); } gdc = 0; pops++; } }
-    // which ribs are broken and which organs cut, as the window has them; a rib newly broken cracks at once, an organ newly cut bursts
-    void setRibs(const int* mask, const double* p) { int n = 0; for (int i = 0; i < NR; ++i) { const int on = mask[i] ? 1 : 0; if (on && ! ribs[i] && p) crack(i, 1.1, p, 1); ribs[i] = on; n += on; } nrib = n; }
-    void setOrgs(const int* mask, const double* p) { int n = 0, cut = 0; for (int i = 0; i < NO; ++i) { const int on = mask[i] ? 1 : 0; if (on && ! orgs[i]) cut = 1; orgs[i] = on; n += on; } norg = n; if (cut && p) squeeze(1, p, 1); }
+    // which ribs are broken, and how far and which way each break has been pulled open (bx, by: -1..1). A rib newly broken cracks once.
+    void setRibs(const int* mask, const double* bx, const double* by, const double* p) { int n = 0; for (int i = 0; i < NR; ++i) { const int on = mask[i] ? 1 : 0; if (on && ! ribs[i] && p) crack(i, 1, p); ribs[i] = on; rbx[i] = on && bx ? clamp(bx[i], -1, 1) : 0; rby[i] = on && by ? clamp(by[i], -1, 1) : 0; n += on; } nrib = n; }
+    // the liquid reaches a broken rib. Pulled up, the break is bowed: low, slow, scraping more the further it is open. Pulled down, it is
+    // struck in a roll on the note, faster the further it is open. Sideways moves it down or up by a fifth or an octave.
+    void liquid(int i, double period, const double* p) { const double by = rby[i], dep = std::fabs(by); if (dep < 0.06) return; Art& a = art[an]; an = (an + 1) % NA; const int row = i >> 1;
+        double f = lastF * (row < 4 ? 2 : row < 8 ? 1 : 0.5) * std::pow(2, IV[clampi((int) jsround((rbx[i] + 1) * 2), 0, 4)] / 12.0);
+        a.on = 1; a.rib = i; a.t = 0; a.len = (int) std::floor(sr * clamp(period * 0.5, 0.25, 1.6)); a.dep = dep; a.pan = (i & 1 ? 1 : -1) * (0.2 + 0.03 * row); a.r1 = 0; a.r2 = 0; a.r3 = 0; a.r4 = 0; a.nz = 0; a.lfo = 0; a.ph = 0;
+        if (by < 0) { a.type = 0; while (f > 3200) f *= 0.5; const double hard = p[K::bone_mallet], tau = 0.32 - 0.2 * hard, w = TAU * f / sr, rq = std::exp(-1 / (tau * sr)), w2 = TAU * std::min(f * 4, sr * 0.42) / sr, rq2 = std::exp(-1 / (tau * 0.3 * sr));
+            a.c1 = 2 * rq * std::cos(w); a.q1 = rq * rq; a.g1 = std::sin(w); a.c2 = 2 * rq2 * std::cos(w2); a.q2 = rq2 * rq2; a.g2 = std::sin(w2); a.hi = (int) std::floor(sr / (5 + 38 * dep * dep)); a.hc = 0; a.alt = 0; }
+        else { a.type = 1; f *= 0.5; while (f < 35) f *= 2; while (f > 520) f *= 0.5; a.inc = f / sr; a.sv.a = 0; a.sv.b = 0; a.ss.a = 0; a.ss.b = 0; a.sv.set(std::min(6000.0, f * (3.5 + 4 * p[K::bone_bow])), 1.3, sr); a.ss.set(clamp(f * (9 + 4 * dep), 900, 8000), 8, sr); a.lr = (3 + 11 * dep) / sr; }
+        na = NA; fires++; }
+    // an organ is sliced: its sub-bass sounds and dies away as the organ grows back
+    void slice(int i) { i = clampi(i, 0, NO - 1); int d = ODIV[i]; while (d > 1 && lastF / d < 30) d = d == 3 ? 2 : d >> 1; od[i] = d; oe[i] = 1; oat[i] = 0; oa = 1; pops++; }
 
     void setVoice(Voice& o, const double* p) { const double* Tt = TIS[clampi((int) jsround(p[K::tissue]), 0, 7)]; const double bend = std::pow(2, (e[40] + p[K::drift] * 7 * o.drift) / 1200), f = 440 * std::pow(2, (o.note + (o.seq ? tr : 0) - 69) / 12.0) * bend; o.f = f;
-        o.ia = f / sr; o.ib = f * e[41] * std::pow(2, (Tt[3] + p[K::drift] * 12 * o.drift) / 1200) / sr; o.fr = std::max(1.0, e[42] / f); o.fd = std::min(3.0, 0.6 + 0.4 * std::sqrt(o.fr));
+        o.ia = f / sr; o.ib = f * e[41] * std::pow(2, (Tt[3] + e[74] + p[K::drift] * 12 * o.drift) / 1200) / sr; o.fr = std::max(1.0, e[42] / f); o.fd = std::min(3.0, 0.6 + 0.4 * std::sqrt(o.fr));
         const double col = clamp(e[43] + 0.3 * p[K::snap_x] * (o.vel - 0.5), 0, 1); o.lpg.set(clamp(f * std::pow(2, -0.7 + o.vac * (1.2 + 6.5 * col)), 40, 17000), e[44], sr); o.idx = e[45] * (0.35 + 0.65 * o.vac); o.amp = o.vac * o.vac * (0.35 + 0.65 * o.vel); }
 
     // ---- what the page and the host hand over
@@ -120,7 +140,7 @@ public:
         for (int q = 0; q < qc;) { qt[q] -= CT; if (qt[q] <= 0) { if (qk[q]) { if (snote >= 0 && snote != qn[q]) noteOff(snote); noteOn(qn[q], qv[q], p, 1); snote = qn[q]; } else if (snote == qn[q]) { noteOff(qn[q]); snote = -1; }
                 qc--; qt[q] = qt[qc]; qk[q] = qk[qc]; qn[q] = qn[qc]; qv[q] = qv[qc]; } else q++; }
         if (! run) return; const double bpm = p[K::seq_clock] >= 0.5 && hostBpm > 0 ? hostBpm : p[K::seq_tempo]; const bool au = p[K::seq_auto] >= 0.5; double left = bpm / 60 * CT / sr; int guard = 0;
-        while (left > 0 && guard++ < 16) { const int b = sb; const double rate = RATES[clampi((int) jsround(p[K::bar1_rate + b * 2]), 0, 6)]; const int end = clampi((int) jsround(p[K::bar1_len + b * 2]), 1, 16) * 16; const double cpb = 64 * rate, to = sc + left * cpb; const int n = au ? 16 : dn[b];
+        while (left > 0 && guard++ < 16) { if (sb > 0 && p[K::bar2_on + sb - 1] < 0.5) { sb = (sb + 1) & 3; sc = 0; sp = 0; continue; } const int b = sb; const double rate = RATES[clampi((int) jsround(p[K::bar1_rate + b * 2]), 0, 6)]; const int end = clampi((int) jsround(p[K::bar1_len + b * 2]), 1, 16) * 16; const double cpb = 64 * rate, to = sc + left * cpb; const int n = au ? 16 : dn[b];
             while (sp < n) { const int c = au ? sp * 16 : dots[b][sp]; if (c >= end || c > to) break; const int nx = sp + 1 < n ? (au ? (sp + 1) * 16 : dots[b][sp + 1]) : end; dot(p, b * 64 + sp, au ? sp : c >> 4, (std::min(nx, end) - c) / cpb * 60 / bpm, ! au); sp++; }
             if (to >= end) { left -= (end - sc) / cpb; sc = 0; sp = 0; sb = (b + 1) & 3; } else { sc = to; left = 0; } } }
 
@@ -131,29 +151,43 @@ public:
         thp += 0.05 * std::pow(2, (p[K::throb_x] + 1) * 4) * dt; thp -= std::floor(thp); th = std::sin(TAU * thp) * p[K::throb_r];
         // survey: each tool's two axes, split the way one macro control is split into many: the sides of it, its crease, the greater and the lesser
         const double px = tx[0], py = ty[0], wx = tx[1], wy = ty[1], sx = tx[2], sy = ty[2];
-        const double pUp = std::max(0.0, py), pDn = std::max(0.0, -py), pCr = std::fabs(px), wCr = std::fabs(wx), wUp = std::max(0.0, wy), sDn = std::max(0.0, sy), sUp = std::max(0.0, -sy), orr = std::max(pCr, wCr), andd = std::min(pUp, wUp);
+        const double pUp = std::max(0.0, py), pDn = std::max(0.0, -py), pCr = std::fabs(px), pRt = std::max(0.0, px), pLf = std::max(0.0, -px), wCr = std::fabs(wx), wUp = std::max(0.0, wy), wDn = std::max(0.0, -wy), sDn = std::max(0.0, sy), sUp = std::max(0.0, -sy), orr = std::max(pCr, wCr), andd = std::min(pUp, wUp);
         T = clamp(py + th * (0.5 + 0.5 * p[K::throb_y]) * 0.12, -1, 1);
-        // stress builds as it is pulled, turned and pressed, and leaks away; over the limit every broken rib gives again and the cut organs are wrung
-        stress = stress * std::exp(-dt / 1.4) + std::fabs(py - pT) * 1.2 + std::fabs(wx - pTw) * 1.0 + std::fabs(sy - pPr) * 0.8; pT = py; pTw = wx; pPr = sy;
-        if (stress > 0.8) { stress = 0; if (nrib > 0) { int fired = 0; for (int k = 0; k < NR && fired < 3; ++k) { rr = (rr + 1) % NR; if (ribs[rr]) { const double fo = 0.5 + 0.4 * rng.next(); crack(rr, fo, p, 0); fired++; } } } if (norg > 0) squeeze(0.6, p, 0); }
+        // stress builds as it is pulled, turned and pressed, and leaks away. It pumps the liquid.
+        stress = std::min(1.5, stress * std::exp(-dt / 1.4) + std::fabs(py - pT) * 1.2 + std::fabs(wx - pTw) * 1.0 + std::fabs(sy - pPr) * 0.8); pT = py; pTw = wx; pPr = sy;
+        // the liquid: one pulse after another down the cage, top rib to bottom
+        { const double flow = 0.15 * std::pow(27, p[K::bone_flow]) * (1 + 2 * std::min(1.0, stress)), l0 = lq; lq += flow * dt; const bool wrap = lq >= 1; if (wrap) lq -= 1;
+            if (nrib > 0) for (int i = 0; i < NR; ++i) { if (! ribs[i]) continue; const double at = ((i >> 1) + 0.5) / 12; if (wrap ? (at > l0 || at <= lq) : (at > l0 && at <= lq)) liquid(i, 1 / flow, p); } }
+        // the ribs as a row of resonators on the harmonics of the last note. Twist moves a hand across them: each one it passes is plucked,
+        // and the voices leak into the ones under the hand. Up adds the same row an octave higher that rings longer; down mutes.
+        { double sbf = lastF; while (sbf * 16 > 9000) sbf *= 0.5; const double rg = p[K::strum_ring], tau = (0.08 + 2.5 * rg * rg) * (1 - 0.85 * wDn);
+            for (int j = 0; j < NH * 2; ++j) { const bool hi = j >= NH; const double h = HARM[hi ? j - NH : j], w = TAU * std::min(sbf * h * (hi ? 2 : 1), sr * 0.42) / sr, rq = std::exp(-1 / (tau * (hi ? 2.2 : 1) / (1 + 0.06 * h) * sr)); scf[j] = 2 * rq * std::cos(w); sqf[j] = rq * rq; sgf[j] = std::sin(w); }
+            const double pos = (wx * 0.5 + 0.5) * NH; const int i0 = (int) std::floor(spos), i1 = (int) std::floor(pos); const double amp = clamp(std::fabs(pos - spos) * 2.5, 0.15, 1); int ex = 0;
+            if (i1 > i0) { for (int j = i0 + 1; j <= i1; ++j) if (j >= 0 && j < NH) { spk[j] += amp; ex = 1; } } else if (i1 < i0) { for (int j = i0; j > i1; --j) if (j >= 0 && j < NH) { spk[j] += amp; ex = 1; } }
+            spos = pos; const double amt = clamp(wCr * 1.6, 0, 1) * 0.02; for (int j = 0; j < NH; ++j) { const double d = j + 0.5 - pos; sw[j] = amt * std::exp(-d * d / 1.6); } if (ex || amt > 0) sex = 1; else if (sen < 1e-5) sex = 0;
+            e[65] = p[K::strum_level] * 0.9; e[66] = wUp; }
         seqTick(p);
+        // the strung voice follows the same dials and tools, each added to where it was set
+        if (oact) { namespace K1 = flesh1::K; double* o = op; o[K1::snap_x] = clamp(-0.8 + p[K::snap_x], -1, 1); o[K1::snap_y] = clamp(p[K::snap_y], -1, 1); o[K1::snap_r] = clamp(0.62 + (p[K::snap_r] - 0.5), 0, 1); o[K1::marrow_x] = clamp(-0.35 + p[K::body_x], -1, 1); o[K1::marrow_y] = clamp(-0.3 + (p[K::body_y] + 0.2), -1, 1); o[K1::marrow_r] = clamp(0.45 + (p[K::body_r] - 0.22), 0, 1);
+            o[K1::throb_x] = clamp(-0.3 + p[K::throb_x], -1, 1); o[K1::throb_y] = clamp(-0.6 + p[K::throb_y], -1, 1); o[K1::throb_r] = clamp(p[K::throb_r] + 0.15, 0, 1); o[K1::tug_x] = px; o[K1::tug_y] = py; o[K1::twist_x] = wx; o[K1::twist_y] = wy; o[K1::pinch_x] = sx; o[K1::crush_y] = sy;
+            o[K1::tendons] = clamp(0.54 + (p[K::sub] - 0.3), 0, 1); o[K1::stiffness] = clamp(0.58 + (p[K::fold] - 0.2), 0, 1); o[K1::coupling] = clamp(0.91 + (p[K::ring] - 0.2), 0, 1); o[K1::drift] = clamp(0.25 + (p[K::drift] - 0.2), 0, 1); }
         // what the voices share
         const double form = clamp(p[K::body_r] + 0.3 * sx, 0, 1), bite = clamp(0.5 + 0.5 * p[K::body_y] + th * 0.15 * (0.5 + 0.5 * p[K::throb_y]) + 0.25 * pUp - 0.2 * pDn + 0.2 * andd, 0, 1);
         e[36] = clamp(1 - form * 2, 0, 1); e[38] = clamp(form * 2 - 1, 0, 1); e[37] = 1 - e[36] - e[38];
         int ri = 1; { double bd = 9; for (int i = 0; i < 8; ++i) { const double d = std::fabs(RATIOS[i] - Tt[2]); if (d < bd) { bd = d; ri = i; } } } ri = clampi(ri + (int) jsround(p[K::body_x] * 3.5), 0, 7);
-        e[40] = T * 200; e[41] = RATIOS[ri] * std::pow(2, wx * 0.5); e[42] = Tt[5] * std::pow(2, (bite - 0.5) * 3 + 0.4 * py - 0.6 * sDn + 0.7 * wx);
+        e[40] = T * 200; e[41] = RATIOS[ri]; e[42] = Tt[5] * std::pow(2, (bite - 0.5) * 3 + 0.4 * py - 0.6 * sDn + 0.7 * wx); e[74] = 45 * pLf;
         e[43] = clamp(p[K::colour] + 0.3 * py + 0.15 * (bite - 0.5) - 0.25 * sDn + 0.2 * sUp, 0, 1); e[44] = 0.6 + std::pow(clamp(p[K::ring] + Tt[7] * 0.3, 0, 1), 2) * 9;
-        e[45] = bite * bite * 5 + wCr * 3 + orr * 0.5; e[46] = clamp(p[K::fold] + Tt[4] * 0.5 + 0.6 * wUp + 0.5 * wCr + 0.2 * sDn, 0, 1.6); e[47] = clamp(p[K::sub] * (0.5 + Tt[6]), 0, 1); e[48] = Tt[8] * (0.4 + 1.2 * e[38]) + 0.03 * sUp; e[49] = 0.15 + 0.5 * wCr;
+        e[45] = bite * bite * 5 + wCr * 1.5 + orr * 0.5; e[46] = clamp(p[K::fold] + Tt[4] * 0.5 + 0.3 * wCr + 0.2 * sDn, 0, 1.6); e[47] = clamp(p[K::sub] * (0.5 + Tt[6]), 0, 1); e[48] = Tt[8] * (0.4 + 1.2 * e[38]) + 0.03 * sUp; e[49] = 0.15 + 0.5 * wCr;
         // the envelope: one control from a hard snap, through a pluck that rings on, to a slow swell that holds
         const double s = p[K::snap_r], len = std::pow(2, p[K::snap_y] * 2) * Tt[9], ta = s < 0.55 ? 0.0008 + 0.004 * s : 0.003 * std::pow(600, (s - 0.55) / 0.45), td = 0.07 * std::pow(40, std::min(1.0, s / 0.55)) * len, trl = (0.05 + 2.4 * s * s) * len;
         e[50] = 1 - std::exp(-1 / (ta * sr)); e[51] = 1 - std::exp(-1 / (td * sr)); e[52] = s < 0.4 ? 0 : std::min(0.92, (s - 0.4) / 0.6); e[53] = std::exp(-1 / (trl * sr)); e[54] = 1 - std::exp(-1 / (0.0007 * sr)); e[55] = 1 - std::exp(-1 / ((0.004 + 0.03 * (1 - p[K::colour])) * sr));
         int a2 = 0; for (auto& o : v) { if (! o.on) continue; o.age += CT; setVoice(o, p); a2++; if (o.st != 0 && o.vac < 2e-4 && o.age > sr * 0.05) o.on = 0; } act = a2;
-        e[6] = p[K::spread] * (1 + 0.6 * pCr); e[10] = p[K::bone_level] * 1.1; e[11] = p[K::ves_level] * 1.4; e[18] = 30 + 500 * p[K::ves_pulp];
-        { const double pvn = clamp(gv, 0, 1), vis = p[K::ves_viscous], sff = 300 * (0.7 + 1.6 * pvn) * (1.3 - 0.6 * vis); g1.set(sff, 2.2 + 3 * (1 - vis), sr); g2.set(sff * 2.7, 3, sr); }
+        e[6] = p[K::spread] * (1 + 0.6 * pCr); e[10] = p[K::bone_level] * 1.1; e[11] = p[K::ves_level] * 0.8; e[71] = p[K::bone_mallet]; e[72] = p[K::bone_bow];
+        { const double pr = p[K::ves_pressure], vis = p[K::ves_viscous], pu = p[K::ves_pulp]; e[67] = pr * pr * 14; e[68] = 1 + 5 * pu; e[70] = pu * 0.6; e[69] = std::exp(-1 / ((0.12 + 1.4 * vis * vis) * sr)); e[73] = lastF / sr; }
         // press: density before the filters
         e[7] = 1 + 5 * sDn; e[8] = 1 / std::pow(e[7], 0.7);
         // three linked filters: low, centre, high, moved together by freq and pushed apart by span
-        { const double fq = clamp(p[K::sis_freq] * std::pow(2, -1.5 * sDn + 0.8 * sUp + 0.5 * T), 30, 16000), spn = clamp(p[K::sis_span] + 0.35 * pCr, 0, 1), q = p[K::sis_q], Q = q > 0 ? 0.7 + q * q * 22 : 0.7; const int md = clampi((int) jsround(p[K::sis_mode]), 0, 2);
+        { const double fq = clamp(p[K::sis_freq] * std::pow(2, -1.5 * sDn + 0.8 * sUp + 0.5 * T), 30, 16000), spn = clamp(p[K::sis_span] + 0.35 * pRt, 0, 1), q = p[K::sis_q], Q = q > 0 ? 0.7 + q * q * 22 : 0.7; const int md = clampi((int) jsround(p[K::sis_mode]), 0, 2);
             for (int c = 0; c < 2; ++c) { const double k = std::pow(2, spn * 3 * (c ? 1 + 0.04 * e[6] : 1)); sf[c * 3].set(md == 0 ? fq * k : fq / k, md == 1 ? Q : std::max(0.7, Q * 0.5), sr); sf[c * 3 + 1].set(fq, Q, sr); sf[c * 3 + 2].set(md == 2 ? fq / k : fq * k, md == 1 ? Q : std::max(0.7, Q * 0.5), sr); for (int j = 0; j < 3; ++j) sg[c * 3 + j] = sf[c * 3 + j].g; }
             e[56] = p[K::sis_mix]; e[57] = md; e[58] = q < 0 ? -q : 0; e[59] = p[K::sis_fm] * 0.9; e[60] = md == 1 ? 1 / std::sqrt(Q) * 1.6 * (1 + 2 * spn) : 1 / (1 + 0.04 * (Q - 0.7)); e[61] = fq; e[62] = spn; }
         // the cavity's three resonances: after the note, the scale's root, or a fixed throat
@@ -182,15 +216,16 @@ public:
         e[31] = p[K::comb_on] >= 0.5 ? p[K::comb_mix] : 0; e[32] = clamp(sr / p[K::comb_tune], 4, 4090); e[33] = p[K::comb_fb]; e[34] = 1 - std::exp(-TAU * (14000 * std::pow(0.05, p[K::comb_damp])) / sr); e[35] = p[K::volume] * p[K::volume] * 1.6;
         { const double sq = p[K::comp_squish]; e[12] = p[K::comp_on] >= 0.5 ? 1 : 0; e[13] = std::exp(sq * 2.76); e[14] = 1 / ((0.05 + p[K::comp_rel] * p[K::comp_rel] * 0.8) * sr); e[15] = sq; e[16] = std::cos(p[K::comp_mix] * 1.5708); e[17] = std::sin(p[K::comp_mix] * 1.5708) * std::exp(-sq * 0.15); e[9] = 1 - std::exp(-1 / (0.0015 * sr)); e[39] = 1 - std::exp(-1 / (0.012 * sr)); e[63] = 1 - std::exp(-1 / (0.002 * sr)); } }
 
-    template <typename F> void process(const double* p, F* L, F* R, int n) { double sq = 0;
-        for (int i = 0; i < n; ++i) { if (ct <= 0) { control(p); ct = CT; } ct--; double l = 0, r = 0;
-            for (auto& o : v) { if (! o.on) continue;
+    template <typename F> void process(const double* p, F* L, F* R, int n) { if (n > OBN) { for (int o = 0; o < n; o += OBN) { const int m = std::min((int) OBN, n - o); process(p, L + o, R + o, m); } return; }
+        const int oan = oact; double* o0 = ob[0].data(); double* o1 = ob[1].data(); double sq = 0; if (oan) old.process(op, o0, o1, n);
+        for (int i = 0; i < n; ++i) { if (ct <= 0) { control(p); ct = CT; } ct--; double l = 0, r = 0; int led = 0;
+            for (int vi = 0; vi < NV; ++vi) { Voice& o = v[vi]; if (! o.on) continue;
                 // the gate's lamp and cell
                 if (o.st == 0) { o.env += e[50] * (1.06 - o.env); if (o.env >= 1) { o.env = 1; o.st = 1; } } else if (o.st == 1) o.env += e[51] * (e[52] - o.env); else o.env *= e[53];
                 o.vac += (o.env > o.vac ? e[54] : e[55]) * (o.env - o.vac);
                 // the second oscillator, then the first heard three ways
                 o.pb += o.ib; o.pb -= std::floor(o.pb); const double b = std::sin(TAU * o.pb + o.fbb * e[49]); o.fbb = b;
-                o.pa += o.ia; if (o.pa >= 1) o.pa -= 1; o.ps += o.ia * 0.5; if (o.ps >= 1) o.ps -= 1; const double pa2 = o.pa, sub = std::sin(TAU * o.ps);
+                o.pa += o.ia; if (o.pa >= 1) o.pa -= 1; if (vi == lead) { if (o.pa < lp) lc = (lc + 1) % 24; lp = o.pa; led = 1; } o.ps += o.ia * 0.5; if (o.ps >= 1) o.ps -= 1; const double pa2 = o.pa, sub = std::sin(TAU * o.ps);
                 double x = 0;
                 if (e[36] > 0.001) { const double a = std::sin(TAU * pa2 + o.idx * b); x += e[36] * std::sin(a * 1.5708 * (1 + 4 * e[46] * (0.4 + 0.6 * o.vac))); }
                 if (e[37] > 0.001) { const double fp = pa2 * o.fr * (1 + 0.12 * o.idx * b); if (fp < 1 && fp > 0) { const double w = 0.5 - 0.5 * std::cos(TAU * fp); x += e[37] * std::sin(TAU * fp * (1 + e[46])) * w * 1.5 * o.fd; } }
@@ -198,16 +233,24 @@ public:
                     x += e[38] * tanhx((saw * 0.6 + sub * e[47] * 0.7) * (1 + e[46])) * 0.9; }
                 x += sub * e[47] * 0.45 * (1 - e[38]); if (e[48] > 0) { o.nz += 0.25 * ((rng.next() * 2 - 1) - o.nz); x += o.nz * e[48] * 2; }
                 o.lpg.run(x); const double out = o.lpg.lp * o.amp * 0.4, pn = o.pan * e[6]; l += out * (1 - pn); r += out * (1 + pn); }
-            // broken ribs: clusters of cracks
+            if (oan) { l += o0[i] * 4.5; r += o1[i] * 4.5; }
+            if (! led) { lp += e[73]; if (lp >= 1) { lp -= 1; lc = (lc + 1) % 24; } } const double core = l + r;
+            // the strummed ribs
+            if (sex) { const double cin = core * 0.5, sh = e[66]; double sl = 0, srr = 0, en = 0;
+                for (int j = 0; j < NH; ++j) { const double ex = spk[j] + cin * sw[j]; spk[j] = 0; double y = scf[j] * s1[j] - sqf[j] * s2[j] + ex * sgf[j]; s2[j] = s1[j]; s1[j] = y; en += y < 0 ? -y : y; const double pn = j & 1 ? 0.3 : -0.3; sl += y * (1 - pn); srr += y * (1 + pn);
+                    const int k = j + NH; y = scf[k] * s1[k] - sqf[k] * s2[k] + ex * sh * sgf[k]; s2[k] = s1[k]; s1[k] = y; en += y < 0 ? -y : y; sl += y * (1 + pn * 2.4) * 0.7; srr += y * (1 - pn * 2.4) * 0.7; }
+                sen = en; l += sl * e[65] * 0.4; r += srr * e[65] * 0.4; }
+            // a rib breaking: one complex impact
             if (nl > 0 || fires != pf) { pf = fires; int live = 0; for (auto& c : cl) { if (! c.live) continue; double imp = 0; if (c.bi < c.bn) { if (c.bc >= c.bt[c.bi]) { imp = c.ba[c.bi]; c.bi++; } c.bc++; }
                     double bone = imp * 0.4, en = 0; for (int k = 0; k < 3; ++k) { const double y = c.rc[k] * c.r1[k] - c.rr[k] * c.r2[k] + imp * c.rg[k] * (k == 0 ? 1 : k == 1 ? 0.6 : 0.4); c.r2[k] = c.r1[k]; c.r1[k] = y; bone += y * 0.35; en += y < 0 ? -y : y; }
                     if (c.bi >= c.bn && en < 1e-4) c.live = 0; else live++; bone *= e[10]; l += bone * (1 - c.pan); r += bone * (1 + c.pan); } nl = live; }
-            // cut organs: squeezed wet noise, bursts and drips
-            if (gv > 1e-4 || gpop > 0 || gdc < gdn || gdr > 1e-4) { double sac = 0;
-                if (gv > 1e-4) { double x = (rng.next() * 2 - 1) * 0.35; if (rng.next() * sr < e[18] * gv) x += (rng.next() * 2 - 1) * 4; const double b1 = g1.run(x), b2 = g2.run(x); sac = (b1 + 0.6 * b2) * gv * 2.2; gv *= gd; }
-                if (gpop > 0) { gpf += TAU * (70 + 350 * gpop * gpop) / sr; sac += std::sin(gpf) * gpop * 0.9 + (rng.next() * 2 - 1) * gpop * gpop * 0.3; gpop -= 1 / (0.06 * sr); if (gpop < 0) gpop = 0; }
-                if (gdc < gdn) { gdt[gdc]--; if (gdt[gdc] <= 0) { gdc++; gdr = 0.5 + 0.4 * rng.next(); gdf = 0; } } if (gdr > 1e-4) { gdf += TAU * (900 + 1800 * gdr) / sr; sac += std::sin(gdf) * gdr * 0.5; gdr *= 0.9985; }
-                sac *= e[11] * 0.5; l += sac; r += sac; }
+            // the liquid in the breaks: rolls and bows
+            if (na > 0) { int live = 0; for (auto& a : art) { if (! a.on) continue; if (a.t >= a.len) { a.on = 0; continue; } live++; const double u = (double) a.t / a.len, w = std::sin(PI * u); a.t++; double y;
+                    if (a.type == 0) { double imp = 0; if (--a.hc <= 0) { a.hc = a.hi; imp = (a.alt ? 0.7 : 1) * (0.35 + 0.65 * w); a.alt ^= 1; }
+                        const double y1 = a.c1 * a.r1 - a.q1 * a.r2 + imp * a.g1; a.r2 = a.r1; a.r1 = y1; const double y2 = a.c2 * a.r3 - a.q2 * a.r4 + imp * a.g2 * e[71]; a.r4 = a.r3; a.r3 = y2; y = (y1 + y2 * 0.5 + imp * 0.2 * e[71]) * std::min(1.0, (1 - u) * 8) * 0.5; }
+                    else { const double wn = rng.next() * 2 - 1; a.nz += 0.02 * (wn - a.nz); a.ph += a.inc * (1 + 0.5 * a.dep * e[72] * a.nz); if (a.ph >= 1) a.ph -= 1; const double saw = 2 * a.ph - 1; a.lfo += a.lr; if (a.lfo >= 1) a.lfo -= 1;
+                        a.sv.run(saw * (1 + e[72] * a.nz * 8)); a.ss.run(saw * wn * e[72]); y = (tanhx(a.sv.lp * 1.5) * 0.55 + a.ss.bp * a.dep * a.dep * 1.6) * w * (1 - a.dep * 0.5 * (0.5 + 0.5 * std::sin(TAU * a.lfo))); }
+                    y *= e[10] * 0.6; l += y * (1 - a.pan); r += y * (1 + a.pan); } na = live; }
             // press, then the three filters
             if (e[7] > 1.001) { l = tanhx(l * e[7]) * e[8]; r = tanhx(r * e[7]) * e[8]; }
             if (e[56] > 0.001) { for (int c = 0; c < 2; ++c) { const double x = c ? r : l; const int o = c * 3; Svf& lo = sf[o]; Svf& ce = sf[o + 1]; Svf& hi = sf[o + 2];
@@ -215,6 +258,9 @@ public:
                     // low: two lowpasses in a row, span pulling their corners apart; formant: three bands side by side; high: two highpasses in a row
                     double y; if (e[57] == 1) { lo.run(x); ce.run(x); hi.run(x); y = (lo.bp * lo.k + ce.bp * ce.k + hi.bp * hi.k) * e[60]; } else if (e[57] == 0) { lo.run(x); ce.run(lo.lp); y = ce.lp * e[60]; } else { ce.run(x); hi.run(ce.hp); y = hi.hp * e[60]; }
                     sc1[c] = clamp(ce.bp * ce.k, -1, 1); y = y * (1 - e[58]) + x * e[58]; y = tanhx(y * 0.7) / 0.7; const double o2 = x + e[56] * (y - x); if (c) r = o2; else l = o2; } }
+            // sliced organs: a sub-bass locked to a division of the lead voice's cycle, its phase bent through zero by the voices
+            if (oa) { double sum = 0; int any = 0; for (int k = 0; k < NO; ++k) { if (oe[k] < 1e-4) continue; any = 1; const int d = od[k]; const double ph = ((lc % d) + lp) / d, m = e[67] * core; oat[k] += (1 - oat[k]) * 0.004;
+                    sum += tanhx((std::sin(TAU * ph + m) + e[70] * std::sin(TAU * 2 * ph + m * 0.5)) * e[68]) * oe[k] * oat[k]; oe[k] *= e[69]; } oa = any; sum *= e[11]; l += sum; r += sum; }
             // the cavity
             const double am = e[0]; if (am > 0.001) { double wl = fm[0].run(l) * fm[0].k; wl += fm[1].run(l) * fm[1].k * 0.8; wl += fm[2].run(l) * fm[2].k * 0.6; double wr = fm[3].run(r) * fm[3].k; wr += fm[4].run(r) * fm[4].k * 0.8; wr += fm[5].run(r) * fm[5].k * 0.6; l += am * (wl * 1.2 - l * 0.3); r += am * (wr * 1.2 - r * 0.3); }
             const int ai = api; const double gg1 = e[1]; if (gg1 > 0.001) { for (int c = 0; c < 2; ++c) { double x = c ? r : l; for (int k = 0; k < 2; ++k) { double* b = apb[c * 2 + k].data(); const int dly = k ? (c ? 353 : 337) : (c ? 127 : 113); const double z = b[(ai - dly) & 1023], w = x + gg1 * z; b[ai] = w; x = z - gg1 * w; } if (c) r = x; else l = x; } } api = (ai + 1) & 1023;
@@ -238,17 +284,21 @@ public:
                 const double tot = qg + qs, g = std::exp(-tot * 0.11513); gr = tot; l = l * e[16] + tanhx(xl * g * 1.2) * e[17] * 1.5; r = r * e[16] + tanhx(xr * g * 1.2) * e[17] * 1.5; } else gr = 0;
             l *= e[35]; r *= e[35]; l = l > 0.8 ? 0.8 + 0.2 * tanhx((l - 0.8) * 5) : l < -0.8 ? -0.8 + 0.2 * tanhx((l + 0.8) * 5) : l; r = r > 0.8 ? 0.8 + 0.2 * tanhx((r - 0.8) * 5) : r < -0.8 ? -0.8 + 0.2 * tanhx((r + 0.8) * 5) : r;
             if (! (l == l) || ! (r == r)) { l = 0; r = 0; panic(); flush(); } L[i] = (F) l; R[i] = (F) r; sq += l * l + r * r; }
-        rms += 0.3 * (std::sqrt(sq / (2 * n + 1e-9)) - rms); }
+        rms += 0.3 * (std::sqrt(sq / (2 * n + 1e-9)) - rms); if (oan && (int) jsround(p[K::tissue]) != 1 && old.act == 0 && old.rms < 1e-5) oact = 0; }
 
-    void viz(Viz& o) const { o.rms = rms; o.act = act; o.stress = clamp(stress / 0.8, 0, 1); o.fires = fires; o.pops = pops; o.T = T; o.th = th; o.gv = gv; o.ping = ping; o.gr = gr; for (int i = 0; i < NT; ++i) { o.tx[i] = tx[i]; o.ty[i] = ty[i]; o.mon[i] = mon[i]; o.mt[i] = mt[i]; }
-        for (int i = 0; i < NV; ++i) { o.vn[i] = v[i].on ? v[i].note + (v[i].seq ? tr : 0) : -1; o.va[i] = v[i].on ? v[i].vac : 0; } o.sis[0] = e[61]; o.sis[1] = e[62];
+    void viz(Viz& o) const { o.rms = rms; o.act = act + (oact ? old.act : 0); o.stress = clamp(stress, 0, 1); o.fires = fires; o.pops = pops; o.T = T; o.th = th; o.lq = lq; o.sp = spos; o.sn = std::min(1.0, sen); o.ping = ping; o.gr = gr; for (int i = 0; i < NT; ++i) { o.tx[i] = tx[i]; o.ty[i] = ty[i]; o.mon[i] = mon[i]; o.mt[i] = mt[i]; }
+        for (int i = 0; i < NV; ++i) { o.vn[i] = v[i].on ? v[i].note + (v[i].seq ? tr : 0) : -1; o.va[i] = v[i].on ? v[i].vac : 0; } for (int i = 0; i < NR; ++i) o.ab[i] = 0; for (const auto& a : art) if (a.on) o.ab[a.rib] = a.type + 1; for (int i = 0; i < NO; ++i) o.og[i] = oe[i];
+        if (oact) for (int i = 0; i < NV && i < (int) old.v.size(); ++i) { const auto& q = old.v[(size_t) i]; if (q.on) { o.vn[i] = q.note + (q.seq ? tr : 0); o.va[i] = q.gate ? 0.7 : 0.25; } } o.sis[0] = e[61]; o.sis[1] = e[62];
         o.sb = sb; o.sc = sc; o.si = si; o.sstep = sstep; o.run = srun; for (int i = 0; i < NB; ++i) o.bands[i] = (float) vg[i]; for (int i = 0; i < 256; ++i) { o.ph[i] = sgot[i] ? sdeg[i] : -100; o.on[i] = (unsigned char) son[i]; } }
 
     double sr = 48000; Rng rng, srng; Voice v[NV]; int ct = 0, tr = 0;
     double tx[NT] {}, ty[NT] {}, mlen[NT] {}, mt[NT] {}; int mn[NT] {}, mon[NT] {}, mh[NT] {}; std::vector<double> mpts[NT];
     double thp = 0, th = 0, T = 0, pT = 0, pTw = 0, pPr = 0, stress = 0; int fires = 0, pops = 0; double lastF = 220, rms = 0; int act = 0;
-    int ribs[NR] {}, orgs[NO] {}, nrib = 0, norg = 0; Cluster cl[NC]; int cn = 0, rr = 0, nl = 0, pf = 0;
-    double gv = 0, gd = 0.999; Svf g1, g2; double gpop = 0, gpf = 0; int gdt[6] {}, gdn = 0, gdc = 0; double gdr = 0, gdf = 0;
+    int ribs[NR] {}; double rbx[NR] {}, rby[NR] {}; int nrib = 0; Cluster cl[NC]; int cn = 0, nl = 0, pf = 0;
+    double lq = 0; Art art[NA]; int an = 0, na = 0;
+    double s1[NH * 2] {}, s2[NH * 2] {}, scf[NH * 2] {}, sqf[NH * 2] {}, sgf[NH * 2] {}, sw[NH] {}, spk[NH] {}, spos = 6, sen = 0; int sex = 0;
+    double oe[NO] {}, oat[NO] {}; int od[NO] {}, oa = 0, lead = 0; double lp = 0; int lc = 0;
+    flesh1::Flesh old; double op[flesh1::kNumParams] {}; std::vector<double> ob[2]; int oact = 0;
     Svf sf[6]; double sg[6] {}, sc1[2] {};
     Svf fm[6]; std::vector<double> apb[4]; int api = 0; std::vector<double> tb[2]; double tl[2] {}, fl[2] {}, fs[2] {};
     double pz[2][12] {}, pfb[2] {}, pfl[2] {}, pph = 0, prn = 0, prt = 0, prc = 0, ping = 0, pa[2] {};
@@ -257,6 +307,6 @@ public:
     double qe = 0, qg = 0, qs = 0, gr = 0;
     int dots[4][64] {}, dn[4] {}, sb = 0; double sc = 0; int sp = 0, srun = 0; double hostBpm = 0; int hostOn = 0; int sdeg[256] {}, son[256] {}, svel[256] {}, srat[256] {}; double smic[256] {}; int sgot[256] {}, slast = 0;
     double qt[QN] {}; int qk[QN] {}, qn[QN] {}; double qv[QN] {}; int qc = 0, snote = -1, si = -1, sstep = 0;
-    double e[64] {};
+    double e[96] {};
 };
 }

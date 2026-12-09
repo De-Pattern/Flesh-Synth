@@ -50,18 +50,19 @@ private:
     void setParam(int i, float v, bool gesture);
     void setDots(int bar, const juce::var& cells);
     void setMotion(int tool, const juce::var& m);
-    void setBody(int which, const juce::var& mask, const juce::var& where, bool quiet);   // which: 0 the ribs that are broken, 1 the organs that are cut
+    void setBody(const juce::var& mask, const juce::var& where, const juce::var& bx, const juce::var& by, bool quiet);   // which ribs are broken, where, and how far each break is pulled open
     void pushEvent(int type, int note = 0, float v = 0);
     void render(const double* p, float* L, float* R, int from, int to);
     std::array<juce::AudioParameterFloat*, flesh::kNumParams> params {};
     juce::SpinLock pLock; std::atomic<bool> pDirty { false };
     int dotsPend[4][64] {}, dotsN[4] {}; bool dotsDirty[4] {};
     std::unique_ptr<Motion[]> motPend; bool motDirty[kTools] {}; std::atomic<int> motHold { 0 };
-    int ribPend[flesh::NR] {}, orgPend[flesh::NO] {}, bodyDirty[2] {};           // bodyDirty: 0 no, 1 tell the engine and let it sound, 2 tell it quietly
+    int ribPend[flesh::NR] {}, bodyDirty = 0; double rbxPend[flesh::NR] {}, rbyPend[flesh::NR] {};   // bodyDirty: 0 no, 1 tell the engine and let it sound, 2 tell it quietly
+    std::atomic<int> slicePend[flesh::NO] {};                                   // organs sliced since the last block
     std::atomic<int> ccMap[128]; std::atomic<float> ccPending[flesh::kNumParams]; std::atomic<int> learnTarget { -1 };
     bool inGesture[flesh::kNumParams] {}; juce::uint32 lastSet[flesh::kNumParams] {};
     juce::AbstractFifo evFifo { 1024 }; Ev evBuf[1024];
-    juce::CriticalSection stateLock; juce::var dotsVar[4], motionVar[kTools], ribsVar, ribUVar, orgsVar; juce::String soundName { "Flesh" };
+    juce::CriticalSection stateLock; juce::var dotsVar[4], motionVar[kTools], ribsVar, ribUVar, rbxVar, rbyVar; juce::String soundName { "Flesh" };
     juce::SpinLock vizLock; flesh::Viz vizShared;
     double rate = 48000;
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(FleshProcessor)

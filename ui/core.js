@@ -26,7 +26,7 @@ const PDEF = [['tissue', 'Tissue', 0, 7, 2, 0],
     ['cav.mode', 'Cavity tuning', 0, 2, 2, 0], ['cav.amount', 'Cavity amount', 0, 1, 0, 0.25], ['cav.ring', 'Cavity ring', 0, 1, 0, 0.5], ['cav.tilt', 'Cavity tilt', 0, 1, 0, 0.5], ['cav.membrane', 'Cavity membrane', 0, 1, 0, 0.3],
     ['cav.tube', 'Cavity tube', 0, 1, 0, 0.2], ['cav.air', 'Cavity air', 0, 1, 0, 0.1], ['cav.dampen', 'Cavity dampen', 0, 1, 0, 0.2],
     ['sw.on', 'Swell', 0, 1, 2, 1], ['sw.rate', 'Swell rate', 0.01, 30, 1, 0.12], ['sw.depth', 'Swell depth', 0, 1, 0, 0.6], ['sw.colour', 'Swell colour', 0, 1, 0, 0.45], ['sw.glass', 'Swell glass', 0, 1, 0, 0.4], ['sw.motion', 'Swell motion', 0, 1, 0, 0.3], ['sw.mix', 'Swell amount', 0, 1, 0, 0.3],
-    ['bone.brittle', 'Fractures brittle', 0, 1, 0, 0.55], ['bone.rebound', 'Fractures rebound', 0, 1, 0, 0.5], ['bone.splinter', 'Fractures splinter', 0, 1, 0, 0.45], ['bone.level', 'Fractures level', 0, 1, 0, 0.7],
+    ['bone.flow', 'Fractures flow', 0, 1, 0, 0.45], ['bone.bow', 'Fractures bow', 0, 1, 0, 0.5], ['bone.mallet', 'Fractures mallet', 0, 1, 0, 0.5], ['bone.level', 'Fractures level', 0, 1, 0, 0.7], ['strum.ring', 'Ribs ring', 0, 1, 0, 0.5], ['strum.level', 'Ribs level', 0, 1, 0, 0.6],
     ['ves.pressure', 'Organs pressure', 0, 1, 0, 0.55], ['ves.viscous', 'Organs viscous', 0, 1, 0, 0.6], ['ves.pulp', 'Organs pulp', 0, 1, 0, 0.4], ['ves.level', 'Organs level', 0, 1, 0, 0.6],
     ['voc.on', 'Wet', 0, 1, 2, 0], ['voc.source', 'Wet water', 0, 2, 0, 0], ['voc.depth', 'Wet depth', 0, 1, 0, 0.7], ['voc.shift', 'Wet shift', -1, 1, 0, 0], ['voc.rate', 'Wet rate', 0, 1, 0, 0.5], ['voc.mix', 'Wet amount', 0, 1, 0, 0.5],
     ['cry.on', 'Crystal', 0, 1, 2, 0], ['cry.time', 'Crystal time', 0.02, 1.5, 1, 0.3], ['cry.pitch', 'Crystal pitch', -12, 12, 2, 12], ['cry.fb', 'Crystal feedback', 0, 0.95, 0, 0.45], ['cry.crush', 'Crystal crush', 0, 1, 0, 0.3], ['cry.band', 'Crystal band', 0, 1, 0, 0.5], ['cry.mix', 'Crystal amount', 0, 1, 0, 0.35],
@@ -35,7 +35,8 @@ const PDEF = [['tissue', 'Tissue', 0, 7, 2, 0],
     ['seq.run', 'Sequence run', 0, 1, 2, 0], ['seq.tempo', 'Sequence tempo', 40, 240, 2, 96], ['seq.clock', 'Sequence clock', 0, 1, 2, 0], ['seq.auto', 'Sequence auto', 0, 1, 2, 0], ['seq.root', 'Sequence root', 24, 72, 2, 45], ['seq.scale', 'Sequence scale', 0, 6, 2, 2],
     ['seq.dens', 'Chance density', 0, 1, 0, 0.6], ['seq.range', 'Chance range', 0, 1, 0, 0.4], ['seq.drift', 'Chance drift', 0, 1, 0, 0.3], ['seq.memory', 'Chance memory', 0, 1, 0, 0.85], ['seq.center', 'Chance centre', -14, 14, 2, 0],
     ['seq.feel', 'Chance feel', 0, 3, 2, 0], ['seq.gate', 'Chance gate', 0.05, 1, 0, 0.5], ['seq.lock', 'Chance lock', 0, 3, 2, 0], ['seq.accent', 'Chance accent', 0, 1, 0, 0.4], ['seq.ratchet', 'Chance ratchet', 0, 1, 0, 0.1], ['seq.jitter', 'Chance jitter', 0, 1, 0, 0]])
-  .concat(...[1, 2, 3, 4].map(b => [['bar' + b + '.rate', 'Bar ' + b + ' rate', 0, 6, 2, 3], ['bar' + b + '.len', 'Bar ' + b + ' length', 1, 16, 2, 16]]));
+  .concat(...[1, 2, 3, 4].map(b => [['bar' + b + '.rate', 'Bar ' + b + ' rate', 0, 6, 2, 3], ['bar' + b + '.len', 'Bar ' + b + ' length', 1, 16, 2, 16]]))
+  .concat([2, 3, 4].map(b => ['bar' + b + '.on', 'Bar ' + b + ' on', 0, 1, 2, 1]));
 const PIDX = {}, K = {}; PDEF.forEach((d, i) => { PIDX[d[0]] = i; K[d[0].replace('.', '_')] = i; });
 const NPAR = PDEF.length;
 const pDefaults = () => { const p = new Float64Array(NPAR); PDEF.forEach((d, i) => { p[i] = d[5]; }); return p; };

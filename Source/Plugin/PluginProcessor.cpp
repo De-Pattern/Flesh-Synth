@@ -34,7 +34,7 @@ FleshProcessor::~FleshProcessor() { stopTimer(); }
 void FleshProcessor::prepareToPlay(double sampleRate, int) {
     rate = sampleRate; engine.prepare(sampleRate, (uint32_t) juce::Random::getSystemRandom().nextInt() | 1u);
     // the engine starts empty: hand it the sequence and the motion again
-    const juce::SpinLock::ScopedLockType l(pLock); for (int b = 0; b < 4; ++b) dotsDirty[b] = true; for (int t = 0; t < kTools; ++t) motDirty[t] = true; bodyDirty[0] = bodyDirty[1] = 2; pDirty = true; }
+    const juce::SpinLock::ScopedLockType l(pLock); for (int b = 0; b < 4; ++b) dotsDirty[b] = true; for (int t = 0; t < kTools; ++t) motDirty[t] = true; bodyDirty = 2; pDirty = true; }
 bool FleshProcessor::isBusesLayoutSupported(const BusesLayout& layouts) const { return layouts.getMainOutputChannelSet() == juce::AudioChannelSet::stereo(); }
 
 void FleshProcessor::pushEvent(int type, int note, float v) {
@@ -83,14 +83,18 @@ void FleshProcessor::setMotion(int tool, const juce::var& m) {
     { const juce::ScopedLock l(stateLock); motionVar[tool] = kept; }
 }
 
-// what is broken and what is cut. The window keeps the picture; the engine needs only which. A change made by hand sounds at once
-// (the rib cracks, the organ bursts); one that comes with a loaded sound or a project does not.
-void FleshProcessor::setBody(int which, const juce::var& mask, const juce::var& where, bool quiet) {
-    const int n = which ? (int) flesh::NO : (int) flesh::NR; int m[flesh::NR] {}; juce::Array<juce::var> kept;
+// which ribs are broken, and how far each break has been pulled open. The window keeps the picture; the engine needs only this.
+// A rib broken by hand cracks at once; one that comes with a loaded sound or a project does not.
+void FleshProcessor::setBody(const juce::var& mask, const juce::var& where, const juce::var& bx, const juce::var& by, bool quiet) {
+    const int n = (int) flesh::NR; int m[flesh::NR] {}; double x[flesh::NR] {}, y[flesh::NR] {}; juce::Array<juce::var> km, ku, kx, ky;
+    auto r3 = [] (double v) { return std::round(v * 1000) / 1000.0; };
     if (auto* a = mask.getArray()) for (int i = 0; i < n && i < a->size(); ++i) m[i] = num(a->getReference(i)) > 0.5f ? 1 : 0;
-    for (int i = 0; i < n; ++i) kept.add(m[i]);
-    { const juce::SpinLock::ScopedLockType l(pLock); for (int i = 0; i < n; ++i) (which ? orgPend : ribPend)[i] = m[i]; if (! (quiet && bodyDirty[which] == 1)) bodyDirty[which] = quiet ? 2 : 1; pDirty = true; }
-    const juce::ScopedLock l(stateLock); if (which) orgsVar = kept; else { ribsVar = kept; juce::Array<juce::var> u; if (auto* a = where.getArray()) for (int i = 0; i < n && i < a->size(); ++i) u.add(std::round(juce::jlimit(0.0, 1.0, (double) num(a->getReference(i))) * 1000) / 1000.0); ribUVar = u; }
+    if (auto* a = bx.getArray()) for (int i = 0; i < n && i < a->size(); ++i) x[i] = m[i] ? juce::jlimit(-1.0, 1.0, (double) num(a->getReference(i))) : 0.0;
+    if (auto* a = by.getArray()) for (int i = 0; i < n && i < a->size(); ++i) y[i] = m[i] ? juce::jlimit(-1.0, 1.0, (double) num(a->getReference(i))) : 0.0;
+    for (int i = 0; i < n; ++i) { km.add(m[i]); kx.add(r3(x[i])); ky.add(r3(y[i])); }
+    if (auto* a = where.getArray()) for (int i = 0; i < n && i < a->size(); ++i) ku.add(r3(juce::jlimit(0.0, 1.0, (double) num(a->getReference(i)))));
+    { const juce::SpinLock::ScopedLockType l(pLock); for (int i = 0; i < n; ++i) { ribPend[i] = m[i]; rbxPend[i] = x[i]; rbyPend[i] = y[i]; } if (! (quiet && bodyDirty == 1)) bodyDirty = quiet ? 2 : 1; pDirty = true; }
+    const juce::ScopedLock l(stateLock); ribsVar = km; ribUVar = ku; rbxVar = kx; rbyVar = ky;
 }
 
 void FleshProcessor::handleUiMessage(const juce::var& m) {
@@ -105,8 +109,8 @@ void FleshProcessor::handleUiMessage(const juce::var& m) {
     else if (type == "seqMut") pushEvent(evSeqMut);
     else if (type == "dots") setDots(int(num(m["bar"], -1)), m["cells"]);
     else if (type == "motion") setMotion(int(num(m["tool"], -1)), m);
-    else if (type == "ribs") setBody(0, m["mask"], m["u"], num(m["quiet"]) > 0.5f);
-    else if (type == "orgs") setBody(1, m["mask"], juce::var(), num(m["quiet"]) > 0.5f);
+    else if (type == "ribs") setBody(m["mask"], m["u"], m["bx"], m["by"], num(m["quiet"]) > 0.5f);
+    else if (type == "slice") slicePend[juce::jlimit(0, (int) flesh::NO - 1, int(num(m["i"])))].fetch_add(1);
     else if (type == "hold") { const int t = int(num(m["tool"], -1)); if (t >= 0 && t < kTools) { if (num(m["on"]) > 0.5f) motHold |= (1 << t); else motHold &= ~(1 << t); } }
     else if (type == "name") { const juce::ScopedLock l(stateLock); soundName = m["name"].toString().substring(0, 60); }
     else if (type == "learn") learnTarget = indexOf(m["id"].toString());
@@ -121,7 +125,7 @@ juce::var FleshProcessor::fullState() {
     o->setProperty("params", juce::var(p)); o->setProperty("cc", ccMapVar()); o->setProperty("scale", uiScale.load());
     const juce::ScopedLock l(stateLock); juce::Array<juce::var> ds, ms; for (int b = 0; b < 4; ++b) ds.add(dotsVar[b]); for (int t = 0; t < kTools; ++t) ms.add(motionVar[t]);
     o->setProperty("dots", ds); o->setProperty("motion", ms); o->setProperty("name", soundName);
-    { auto* b = new juce::DynamicObject(); b->setProperty("ribs", ribsVar); b->setProperty("ribU", ribUVar); b->setProperty("orgs", orgsVar); o->setProperty("body", juce::var(b)); }
+    { auto* b = new juce::DynamicObject(); b->setProperty("ribs", ribsVar); b->setProperty("ribU", ribUVar); b->setProperty("bx", rbxVar); b->setProperty("by", rbyVar); o->setProperty("body", juce::var(b)); }
     return juce::var(o);
 }
 
@@ -136,8 +140,9 @@ void FleshProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::MidiBu
     if (pDirty.load()) { const juce::SpinLock::ScopedTryLockType l(pLock); if (l.isLocked()) {
         for (int b = 0; b < 4; ++b) if (dotsDirty[b]) { engine.setDots(b, dotsPend[b], dotsN[b]); dotsDirty[b] = false; }
         for (int t = 0; t < kTools; ++t) if (motDirty[t]) { engine.setMotion(t, motPend[t].len, motPend[t].pts, motPend[t].n); motDirty[t] = false; }
-        if (bodyDirty[0] || bodyDirty[1]) { double q[kNumParams]; for (int i = 0; i < kNumParams; ++i) q[i] = params[(size_t) i]->get(); if (bodyDirty[0]) engine.setRibs(ribPend, bodyDirty[0] == 1 ? q : nullptr); if (bodyDirty[1]) engine.setOrgs(orgPend, bodyDirty[1] == 1 ? q : nullptr); bodyDirty[0] = bodyDirty[1] = 0; }
+        if (bodyDirty) { double q[kNumParams]; for (int i = 0; i < kNumParams; ++i) q[i] = params[(size_t) i]->get(); engine.setRibs(ribPend, rbxPend, rbyPend, bodyDirty == 1 ? q : nullptr); bodyDirty = 0; }
         pDirty = false; } }
+    for (int i = 0; i < flesh::NO; ++i) if (slicePend[i].exchange(0) > 0) engine.slice(i);
     { const int hold = motHold.load(); for (int t = 0; t < kTools; ++t) engine.setHold(t, (hold >> t) & 1); }
     double p[kNumParams]; for (int i = 0; i < kNumParams; ++i) p[i] = params[(size_t) i]->get();
 
@@ -176,7 +181,7 @@ void FleshProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::MidiBu
 }
 
 void FleshProcessor::getStateInformation(juce::MemoryBlock& destData) {
-    auto root = fullState(); root.getDynamicObject()->setProperty("fleshState", 2);
+    auto root = fullState(); root.getDynamicObject()->setProperty("fleshState", 3);
     const auto text = juce::JSON::toString(root, true); destData.append(text.toRawUTF8(), text.getNumBytesAsUTF8());
 }
 void FleshProcessor::setStateInformation(const void* data, int sizeInBytes) {
@@ -187,7 +192,7 @@ void FleshProcessor::setStateInformation(const void* data, int sizeInBytes) {
     for (int b = 0; b < 4; ++b) setDots(b, root["dots"][b]);
     const bool now = int(num(root["fleshState"])) >= 2;   // a project saved by 0.1 had five other tools: its motion and its body are not this one's
     for (int t = 0; t < kTools; ++t) setMotion(t, now ? root["motion"][t] : juce::var());
-    setBody(0, now ? root["body"]["ribs"] : juce::var(), now ? root["body"]["ribU"] : juce::var(), true); setBody(1, now ? root["body"]["orgs"] : juce::var(), juce::var(), true);
+    { const juce::var none, bd = now ? root["body"] : none; setBody(bd["ribs"], bd["ribU"], bd["bx"], bd["by"], true); }
     for (auto& c : ccMap) c = -1;
     if (auto* cc = root["cc"].getDynamicObject()) for (auto& e : cc->getProperties()) { const int i = indexOf(e.name.toString()), c = int(num(e.value, -1)); if (i >= 0 && c >= 0 && c < 120) ccMap[c] = i; }
     const float sc = num(root["scale"], 0); if (sc >= 0.5f && sc <= 3.0f) uiScale = sc;

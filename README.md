@@ -1,11 +1,11 @@
 # flesh
 
 A rib cage you play, by De-Pattern. Each voice is two oscillators working on each other, heard three ways and blended by one
-control: as a complex pair (one bends the other, the result is folded), as a formant (each cycle lets out one shaped pulse)
-and as a plain rich wave with a sub-octave and breath. Each voice passes a lowpass gate, then the sum goes through three
-linked filters, a tuned cavity with a twelve-stage swell, three thin layers (wet, crystal, skin) and a limiter that squashes.
-Break a rib and every note gets a cluster of cracks; cut an organ and it squelches. A four-bar sequence of dots decides its
-own notes as it plays.
+control: as a complex pair, as a formant and as a plain rich wave, through a lowpass gate. The twelve pairs of ribs are tuned
+resonators that the twist tool strums. A liquid pulses down the cage, and where it crosses a broken rib whose break has been
+pulled open it bows or rolls on the note. A sliced organ lets out a sub-bass locked to the lead voice. Then three linked
+filters, a tuned cavity with a twelve-stage swell, three thin layers (wet, crystal, skin) and a limiter that squashes. A
+four-bar sequence of dots decides its own notes as it plays.
 
 ## Install
 
@@ -24,16 +24,16 @@ Apple, so clear the download flag once in Terminal:
 `flesh-quick-start.pdf` (in every download, source in `docs/quick-start.html`) covers the tissues, the four tools, the three
 dials, the filter, fractures and organs, the sequence and the effects.
 
-In short: pick a tissue, hold a note, and work the body with a tool. Pull: take hold anywhere and stretch (it bends the pitch,
-opens the bite and springs back). Twist: drag across to wind it round the spine (the second oscillator slides, the fold
-rises). Press: drag down to squash it (density, darker filters; it stays where you leave it). Cut: the ring shows where a rib
-will break when you click; drag the blade through an organ to open it; double-click the ring on something broken to mend it.
-Stress builds as you work it; past the limit every broken rib cracks again and the cut organs are wrung, so quick gestures
-make trills of fractures. "Rec motion" loops one drag on the current tool, in the engine, so it plays with the window closed.
+In short: pick a tissue, hold a note, and work the body with a tool. Each tool does something different in each of four
+directions, named on the edges of the screen. Pull: take hold anywhere and stretch (bend, bite, thicken, widen; springs back).
+Twist: drag across to strum the ribs, up for shimmer, down to mute. Press: squash, brighten, or lean the form; it stays. Cut:
+click the ring on a rib to break it, then drag the break's handle up to have it bowed or down to have it rolled on, each time
+the liquid passes; double-click the handle to mend. Drag the blade through an organ for a sub-bass; it grows back in half a
+second. "Rec motion" loops one drag on the current tool, in the engine, so it plays with the window closed.
 
 ## Menu
 
-Presets (fourteen built in; yours are files in `Documents/flesh/Presets`), the window size, and MIDI learn ("learn a control",
+Presets (fifteen built in; yours are files in `Documents/flesh/Presets`), the window size, and MIDI learn ("learn a control",
 move something on screen, then a knob on your controller). Every control is also a host parameter, so a host can automate it.
 `Z` and `X` slide the on-screen keys by octaves. `Reset` (asked twice) returns every control to where it starts and
 makes the body whole. The grip in the bottom right corner resizes the window.
@@ -43,11 +43,12 @@ makes the body whole. The grip in the bottom right corner resizes the window.
 - `ui/`: the surface (HTML and JavaScript), the same in a browser and inside the plugin; `ui/engine.js` is the browser's
   engine (an AudioWorklet), `ui/model.js` draws the body. `python3 tools/build.py` makes `dist/flesh.html`, one page that
   runs in a browser.
-- `Source/Engine/`: the engine in C++, a line-for-line port of `ui/engine.js`; `FleshParams.h` is generated from
+- `Source/Engine/`: the engine in C++, a line-for-line port of `ui/engine.js` (`Old/` and `ui/old_*.js` are the 0.1 engine, kept
+  whole as the Sinew tissue's voice); `FleshParams.h` is generated from
   `ui/core.js` by `node tools/gen_params.js`.
 - `Source/Plugin/`: the JUCE plugin and standalone app.
 - `tools/`: checks. `test.js` checks tuning, level and bounds of the page's engine; `engine_check` compares the C++ engine
-  with the page's sample by sample on 36 scenes (both draw their random numbers from the same generator); `plugin_check`
+  with the page's sample by sample on 40 scenes (both draw their random numbers from the same generator); `plugin_check`
   runs the processor with no window.
 
 The note-deciding sequence follows the CHANCE mode of the Ravel FM-1 firmware (github.com/De-Pattern/Ravel_FM1).

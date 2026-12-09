@@ -23,13 +23,13 @@ async def main():
             check(await pg.evaluate("getComputedStyle(document.getElementById('wake')).display") == 'none', 'no "wake it" screen inside the plugin')
             state = {'type': 'state', 'version': '0.2.0', 'scale': 1.25, 'cc': {'cav.amount': 74}, 'name': 'Gristle', 'params': {'tissue': 6, 'snap.r': 0.9, 'seq.tempo': 133, 'bar2.rate': 5, 'voc.on': 1},
                      'dots': [[0, 100, 200], [], [8], [16, 32]], 'motion': [None, {'len': 0.9, 'pts': [[0, -1, 0], [0.3, 1, 0], [0.6, -1, 0], [0.9, 1, 0]]}, None, None],
-                     'body': {'ribs': [0, 0, 0, 0, 0, 0, 0, 0, 1] + [0] * 15, 'ribU': [0] * 8 + [0.6] + [0] * 15, 'orgs': [0, 0, 0, 1]}}
+                     'body': {'ribs': [0, 0, 0, 0, 0, 0, 0, 0, 1] + [0] * 15, 'ribU': [0] * 8 + [0.6] + [0] * 15, 'bx': [0] * 24, 'by': [0] * 8 + [0.7] + [0] * 15}}
             await pg.evaluate('s => window.__host(s)', state); await pg.wait_for_timeout(200)
             check(await pg.evaluate("fleshPage.P[PIDX['tissue']]") == 6 and await pg.evaluate("document.querySelectorAll('.mat')[6].getAttribute('aria-pressed')") == 'true', 'the state sets the controls: tissue Offal')
             check(await pg.evaluate("document.getElementById('pnm').textContent") == 'Gristle', "the sound's name shows")
             check(await pg.evaluate("document.querySelectorAll('#tools button')[1].classList.contains('mo')"), 'the twist tool shows its recorded motion')
-            check(await pg.evaluate("fleshPage.model.masks().ribs[8] === 1 && fleshPage.model.masks().orgs[3] === 1 && document.getElementById('rRibs').textContent === '1 broken'"), 'the state breaks the rib and cuts the organ it names')
-            s = await sent(); check(all(m['type'] in ('ribs', 'orgs') and m['quiet'] == 1 for m in s), 'taking the state sends nothing back but the body, quietly: ' + str([m['type'] for m in s]))
+            check(await pg.evaluate("fleshPage.model.masks().ribs[8] === 1 && fleshPage.model.masks().by[8] === 0.7 && document.getElementById('rRibs').textContent === '1 broken'"), 'the state breaks the rib it names and opens it as far')
+            s = await sent(); check(all(m['type'] == 'ribs' and m['quiet'] == 1 for m in s), 'taking the state sends nothing back but the body, quietly: ' + str([m['type'] for m in s]))
             await pg.evaluate("window.__host({ type: 'params', v: { 'cav.ring': 0.9 } })"); await pg.wait_for_timeout(100)
             check(abs(await pg.evaluate("fleshPage.P[PIDX['cav.ring']]") - 0.9) < 1e-6 and await sent() == [], 'a parameter the host moved is shown and not echoed')
             box = await pg.locator('#vs .hit').nth(0).bounding_box(); await pg.mouse.click(box['x'] + box['width'] * 0.25, box['y'] + box['height'] / 2); await pg.wait_for_timeout(100)
@@ -37,9 +37,15 @@ async def main():
             # the blade: a click on a rib's ring breaks it, a double-click there mends it
             await pg.keyboard.press('4'); pt = await pg.evaluate("(() => { const m = fleshPage.model, c = document.getElementById('cv'), r = c.getBoundingClientRect(), k = r.width / c.width, q = m.ribs[11]; return [r.left + q.scr[60] * k, r.top + q.scr[61] * k]; })()")
             await pg.mouse.move(pt[0], pt[1]); await pg.wait_for_timeout(80); await pg.mouse.down(); await pg.mouse.up(); await pg.wait_for_timeout(100); s = await sent()
-            rb = [m for m in s if m['type'] == 'ribs']; check(len(rb) == 1 and rb[0]['quiet'] == 0 and sum(rb[0]['mask']) == 2, 'a click on the ring breaks a rib and tells the plugin: ' + str([m['type'] for m in s]))
+            rb = [m for m in s if m['type'] == 'ribs']; check(len(rb) == 1 and rb[0]['quiet'] == 0 and sum(rb[0]['mask']) == 2, 'a click on the ring breaks a rib and tells the plugin: ' + str(sorted(set(m['type'] for m in s))))
             await pg.wait_for_timeout(600); pt = await pg.evaluate("(() => { const m = fleshPage.model, c = document.getElementById('cv'), r = c.getBoundingClientRect(), k = r.width / c.width, i = m.ribs.findIndex((q, j) => q.brk > 0 && j !== 8), q = m.ribs[i], n = Math.round(q.brk * 36); return [r.left + q.scr[n * 3] * k, r.top + q.scr[n * 3 + 1] * k]; })()")
-            await pg.mouse.dblclick(pt[0], pt[1]); await pg.wait_for_timeout(100); s = await sent(); rb = [m for m in s if m['type'] == 'ribs']; check(rb and sum(rb[-1]['mask']) == 1, 'a double-click on a broken rib mends it'); await pg.keyboard.press('1')
+            await pg.mouse.move(pt[0], pt[1]); await pg.mouse.down(); await pg.mouse.move(pt[0], pt[1] - 40, steps=5); await pg.mouse.up(); await pg.wait_for_timeout(80); s = await sent(); rb = [m for m in s if m['type'] == 'ribs']
+            check(rb and rb[-1]['quiet'] == 1 and max(rb[-1]['by']) > 0.5 and sum(rb[-1]['mask']) == 2, 'dragging the handle up opens the break, and the plugin is told quietly: ' + str(rb[-1]['by'] if rb else None))
+            pt = await pg.evaluate("(() => { const m = fleshPage.model, c = document.getElementById('cv'), r = c.getBoundingClientRect(), k = r.width / c.width, i = m.ribs.findIndex((q, j) => q.brk > 0 && j !== 8), h = m.handle(i); return [r.left + h[0] * k, r.top + h[1] * k]; })()")
+            await pg.mouse.dblclick(pt[0], pt[1]); await pg.wait_for_timeout(100); s = await sent(); rb = [m for m in s if m['type'] == 'ribs']; check(rb and sum(rb[-1]['mask']) == 1, 'a double-click on its handle mends it')
+            og = await pg.evaluate("(() => { const m = fleshPage.model, c = document.getElementById('cv'), r = c.getBoundingClientRect(), k = r.width / c.width, g = m.orgs[3].scr; return [r.left + g[0] * k, r.top + g[1] * k, g[2] * k]; })()")
+            await pg.mouse.move(og[0] - og[2] - 15, og[1]); await pg.mouse.down(); await pg.mouse.move(og[0] + og[2] + 15, og[1] + 6, steps=12); await pg.mouse.up(); s = await sent(); check([m for m in s if m['type'] == 'slice'] == [{'type': 'slice', 'i': 3}], 'the blade drawn through an organ slices it once: ' + str([m for m in s if m['type'] == 'slice']))
+            await pg.wait_for_timeout(700); check(await pg.evaluate("fleshPage.model.orgs[3].cut") == 0, 'and it has grown back within 0.7 s'); await pg.keyboard.press('1')
             await pg.keyboard.down('a'); await pg.wait_for_timeout(50); await pg.keyboard.up('a'); await pg.wait_for_timeout(50); s = await sent()
             check([m['type'] for m in s] == ['on', 'off'] and s[0]['n'] == 48, 'a key plays a note: ' + str(s))
             await pg.keyboard.press('x'); await pg.keyboard.down('a'); await pg.keyboard.up('a'); await pg.wait_for_timeout(50); s = await sent()
