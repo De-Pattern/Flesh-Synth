@@ -14,6 +14,6 @@ fonts = "@font-face{font-family:'Inter Tight';src:url(%s);font-weight:100 900;fo
 h = re.sub(r'/\*FONTS\*/.*?/\*/FONTS\*/', lambda m: fonts, h, flags=re.S)
 core, eng = rd('core.js'), rd('engine.js')
 assert '</script' not in core + eng + rd('app.js') + rd('bridge.js') + rd('model.js')
-scripts = '<script type="text/plain" id="srcCore">%s</script>\n<script type="text/plain" id="srcEngine">%s</script>\n<script>%s</script>\n<script>%s</script>\n<script>%s</script>\n<script>%s</script>' % (core, eng, core, rd('model.js'), rd('bridge.js'), rd('app.js'))
+scripts = '<script type="text/plain" id="srcCore">%s</script>\n<script type="text/plain" id="srcEngine">%s</script>\n<script>%s</script>\n<script>%s</script>\n<script>%s</script>\n<script>%s</script>\n<script>%s</script>' % (core, eng, core, eng, rd('model.js'), rd('bridge.js'), rd('app.js'))
 h = re.sub(r'<!--SCRIPTS-->.*?<!--/SCRIPTS-->', lambda m: scripts, h, flags=re.S)
 D = os.path.join(H, '..', 'dist'); os.makedirs(D, exist_ok=True); open(os.path.join(D, 'flesh.html'), 'w', encoding='utf-8').write(h); print('dist/flesh.html', len(h) // 1024, 'KB')

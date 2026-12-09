@@ -263,7 +263,16 @@ async function wake() { if (NATIVE) { node = window.fleshNative.node; node.port.
   try { const ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' });
     await ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([await srcOf('srcCore', 'core.js'), '\n', await srcOf('srcEngine', 'engine.js')], { type: 'application/javascript' })));
     node = new AudioWorkletNode(ctx, 'flesh', { numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [2] }); node.connect(ctx.destination); node.port.onmessage = onEngine; everything(); await ctx.resume(); $('wake').classList.add('off');
-  } catch (err) { $('bWake').textContent = 'audio could not start: ' + (err && err.message ? err.message : err); } }
+  } catch (err) {
+    // some places a page is shown (a preview pane, a locked-down frame) will not load an audio worklet. The same engine then runs on the page itself.
+    try { const ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' }), C = window.FleshCore, e = new window.FleshEngine.Flesh(ctx.sampleRate, (Math.random() * 4294967295) >>> 0), p = C.pDefaults(); C.DOTS0().forEach((d, b) => e.setDots(b, d));
+      const sp = ctx.createScriptProcessor(1024, 0, 2), L = new Float64Array(1024), R = new Float64Array(1024), port = { onmessage: null, postMessage(d) { if (d.type === 'set') { const i = C.PIDX[d.id]; if (i !== undefined) p[i] = d.v; } else if (d.type === 'all') { for (let i = 0; i < d.p.length && i < p.length; i++) p[i] = d.p[i]; }
+        else if (d.type === 'on') e.noteOn(d.n, d.v, p, 0); else if (d.type === 'off') e.noteOff(d.n); else if (d.type === 'panic') e.panic(); else if (d.type === 'tr') e.transpose(d.n); else if (d.type === 'dots') e.setDots(d.bar, d.cells);
+        else if (d.type === 'motion') { const a = []; for (const q of d.pts) a.push(q[0], q[1], q[2]); e.setMotion(d.tool, d.len, a); } else if (d.type === 'hold') e.setHold(d.tool, d.on); else if (d.type === 'seqNew') e.seqNew(); else if (d.type === 'seqMut') e.seqMutate(p); else if (d.type === 'rs') e.seqReset();
+        else if (d.type === 'ribs') e.setRibs(d.mask, d.quiet ? null : p); else if (d.type === 'orgs') e.setOrgs(d.mask, d.quiet ? null : p); } };
+      sp.onaudioprocess = ev => { const o = ev.outputBuffer, l = o.getChannelData(0), r = o.getChannelData(1), n = l.length; e.process(p, L, R, n); for (let i = 0; i < n; i++) { l[i] = L[i]; r[i] = R[i]; } const v = e.viz(); v.type = 'viz'; if (port.onmessage) port.onmessage({ data: v }); };
+      sp.connect(ctx.destination); node = { port }; port.onmessage = onEngine; everything(); await ctx.resume(); $('wake').classList.add('off');
+    } catch (err2) { $('bWake').textContent = 'audio could not start: ' + (err2 && err2.message ? err2.message : err2); } } }
 $('bWake').addEventListener('click', wake);
 
 // ---------- the panel's surface: cast, not striped. A faint mottle, fine grain, a few shallow pits and hairline cracks ----------
