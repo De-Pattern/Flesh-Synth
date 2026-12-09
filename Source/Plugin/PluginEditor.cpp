@@ -112,9 +112,10 @@ void FleshEditor::timerCallback() {
     if (web == nullptr || ! isShowing() || ! pageReady) return;
     if (serial != proc.stateSerial.load()) sendState();
     if (proc.readViz(vz)) { const auto& v = vz; auto r5 = [](double x) { return std::round(x * 100000.0) / 100000.0; };
-        auto* o = new juce::DynamicObject(); o->setProperty("type", "viz"); o->setProperty("rms", r5(v.rms)); o->setProperty("act", v.act); o->setProperty("stress", r5(v.stress)); o->setProperty("snaps", v.snaps); o->setProperty("pops", v.pops);
-        o->setProperty("snapF", r5(v.snapF)); o->setProperty("T", r5(v.T)); o->setProperty("th", r5(v.th)); o->setProperty("pv", r5(v.pv)); o->setProperty("ping", r5(v.ping));
-        juce::Array<juce::var> tx, ty, mon, mt, bands; for (int i = 0; i < 5; ++i) { tx.add(r5(v.tx[i])); ty.add(r5(v.ty[i])); mon.add(v.mon[i]); mt.add(r5(v.mt[i])); } for (int i = 0; i < flesh::NB; ++i) bands.add(std::round(v.bands[i] * 1000.0f) / 1000.0);
+        auto* o = new juce::DynamicObject(); o->setProperty("type", "viz"); o->setProperty("rms", r5(v.rms)); o->setProperty("act", v.act); o->setProperty("stress", r5(v.stress)); o->setProperty("fires", v.fires); o->setProperty("pops", v.pops);
+        o->setProperty("T", r5(v.T)); o->setProperty("th", r5(v.th)); o->setProperty("gv", r5(v.gv)); o->setProperty("ping", r5(v.ping)); o->setProperty("gr", std::round(v.gr * 10.0) / 10.0);
+        { juce::Array<juce::var> vn, va, sis; for (int i = 0; i < flesh::NV; ++i) { vn.add(v.vn[i]); va.add(std::round(v.va[i] * 1000.0) / 1000.0); } sis.add(std::round(v.sis[0])); sis.add(std::round(v.sis[1] * 1000.0) / 1000.0); o->setProperty("vn", vn); o->setProperty("va", va); o->setProperty("sis", sis); }
+        juce::Array<juce::var> tx, ty, mon, mt, bands; for (int i = 0; i < flesh::NT; ++i) { tx.add(r5(v.tx[i])); ty.add(r5(v.ty[i])); mon.add(v.mon[i]); mt.add(r5(v.mt[i])); } for (int i = 0; i < flesh::NB; ++i) bands.add(std::round(v.bands[i] * 1000.0f) / 1000.0);
         o->setProperty("tx", tx); o->setProperty("ty", ty); o->setProperty("mon", mon); o->setProperty("mt", mt); o->setProperty("bands", bands);
         o->setProperty("sb", v.sb); o->setProperty("sc", r5(v.sc)); o->setProperty("si", v.si); o->setProperty("sstep", v.sstep); o->setProperty("run", v.run);
         // what the sequence has decided changes rarely: only when it has

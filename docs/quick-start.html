@@ -15,11 +15,11 @@ code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:9pt;background:
 .note{border-left:3px solid #c2313f;padding:2pt 0 2pt 9pt;color:#5a504c;margin:6pt 0 9pt}
 </style></head><body>
 <h1>flesh</h1>
-<p style="font-size:8.6pt;letter-spacing:.12em;text-transform:uppercase;color:#5a232c">Quick start · version 0.1</p>
-<p>flesh is a small body you play. Each voice is three strings (<b>tendons</b>) joined by <b>bone connectors</b> that crack in quick bursts,
-with <b>vesicles</b> that squeeze wet noise and burst. All of it sounds inside a tuned <b>cavity</b>, then passes three thin layers: wet, crystal and skin.
-You play notes, and you handle the body on the screen while they sound.</p>
-<div class="chain"><div><b>Tendons</b>three strings a voice</div><span>+</span><div><b>Connectors</b>cracks and splinters</div><span>+</span><div><b>Vesicles</b>squeeze, burst, drip</div><span>→</span><div><b>Cavity</b>tuned body, swell</div><span>→</span><div><b>Layers</b>wet, crystal, skin</div></div>
+<p style="font-size:8.6pt;letter-spacing:.12em;text-transform:uppercase;color:#5a232c">Quick start · version 0.2</p>
+<p>flesh is a rib cage you play. Each voice is <b>two oscillators</b> working on each other, heard as a complex pair, a formant or a plain rich wave,
+through a <b>lowpass gate</b>. The voices pass three linked <b>filters</b>, a tuned <b>cavity</b> and thin layers of effects. <b>Broken ribs</b> add clusters of
+cracks; <b>cut organs</b> squelch. You play notes, and you work the body on the screen with four tools while they sound.</p>
+<div class="chain"><div><b>Voice</b>two oscillators, a gate</div><span>+</span><div><b>Fractures</b>clusters of cracks</div><span>+</span><div><b>Organs</b>squeeze, burst, drip</div><span>→</span><div><b>Filters</b>three, linked</div><span>→</span><div><b>FX</b>cavity, wet, crystal, skin, squish</div></div>
 
 <h2>Install</h2>
 <ul>
@@ -31,36 +31,36 @@ You play notes, and you handle the body on the screen while they sound.</p>
 
 <h2>First sound</h2>
 <ol>
-<li>Pick a <b>tissue</b> on the left. It sets the character of all three parts at once: how bright and stiff the tendons are, how the bone rings, how wet the vesicles are.</li>
+<li>Pick a <b>tissue</b> on the left. It sets the character of the voice at once: the ratio between its two oscillators, how it folds, where its formant sits, how much sub and breath it has, how long it rings.</li>
 <li>Hold a note: the keys on screen (higher on a key is harder), a MIDI keyboard, or the computer keys <code>A W S E D F…</code>. <code>Z</code> and <code>X</code> slide the whole keyboard down and up an octave.</li>
-<li>Pick a <b>tool</b> at the left of the screen (or keys <code>1</code> to <code>5</code>) and drag on the body while the note sounds.</li>
+<li>Pick a <b>tool</b> at the left of the screen (or keys <code>1</code> to <code>4</code>) and work the body while the note sounds. A rib glows red while a note sits on it.</li>
 </ol>
-<table><tr><th style="width:13%">Tool</th><th style="width:38%">Up and down</th><th>Left and right</th></tr>
-<tr><td><b>tug</b></td><td>Tension: bends the pitch and brightens. Springs back when you let go.</td><td>Pulls the strands apart: detune and beating.</td></tr>
-<tr><td><b>pinch</b></td><td>How hard the next pluck is: soft and dull to hard and bright.</td><td>Where along the string it is plucked.</td></tr>
-<tr><td><b>twist</b></td><td>Grind: the strands rub and choke each other.</td><td>Winds the strands: stiffer, more inharmonic. Springs back.</td></tr>
-<tr><td><b>split</b></td><td>How easily the connectors give: higher is more fragile.</td><td>Whole to brittle: slow knocks to fast, high cracks.</td></tr>
-<tr><td><b>crush</b></td><td>Pressure on the vesicles: higher bursts them.</td><td>Thin and quick to thick and slow.</td></tr></table>
-<p><b>Stress</b> (the number under the screen) builds as you pull and twist. When it passes the limit the connectors give again on every
-sounding voice: a new burst of cracks without a new note. Moving fast is how you play it. Double-click the screen to put the current tool back in the middle.</p>
+<table><tr><th style="width:13%">Tool</th><th style="width:40%">What your hand does</th><th>What you hear</th></tr>
+<tr><td><b>pull</b></td><td>Take hold anywhere and stretch. It springs back when you let go.</td><td>Up and down bends the pitch and opens or closes the bite and the gate; sideways widens the stereo spread and the filters' span.</td></tr>
+<tr><td><b>twist</b></td><td>Drag across to wind the cage round its spine; up and down tilts it. Springs back.</td><td>Across slides the second oscillator against the first and moves the formant; up adds fold.</td></tr>
+<tr><td><b>press</b></td><td>Drag down to squash it, sideways to lean it. It stays where you leave it; double-click to release.</td><td>Down is density and darker filters, up is brighter; sideways moves the form (complex, formant, plain).</td></tr>
+<tr><td><b>cut</b></td><td>A ring with a cross shows where a rib will break: click. Drag the blade through an organ to open it. Double-click the ring on anything broken to mend it.</td><td>A broken rib cracks, and from then on adds its cluster of cracks to every note. A cut organ bursts, then squelches under notes.</td></tr></table>
+<p><b>Stress</b> (the number under the screen) builds as you pull, twist and press. When it passes the limit the broken ribs give again and the cut
+organs are wrung: cracks and squelches without a new note. Short quick gestures make trills of them. The higher the rib, the smaller and higher its crack;
+left ribs sound left.</p>
 <p><b>Rec motion</b> keeps the next drag and loops it for that tool; a dot on the tool's button shows it has one. <b>Clear</b> removes it.
-Motion loops run in the engine, so they keep playing with the window closed, and they are saved with the project.</p>
+Motion loops run in the engine, so they keep playing with the window closed, and they are saved with the project, as is what is broken and cut.</p>
 
 <h2>The three dials</h2>
 <p>Drag inside a dial to move its dot (two things at once); drag the ring of ticks, or use the wheel, for the third.</p>
 <table><tr><th style="width:13%">Dial</th><th>Dot across</th><th>Dot up</th><th>Ring</th></tr>
-<tr><td><b>Snap</b></td><td>Attack: immediate to swelling</td><td>Length: short and damped to long and bowed</td><td>Force of the pluck and the crack</td></tr>
-<tr><td><b>Marrow</b></td><td>Size of the cavity</td><td>Density: thin and filtered below, saturated above</td><td>Balance from bone to vesicle</td></tr>
-<tr><td><b>Throb</b></td><td>Rate</td><td>Reach into the tension</td><td>Unrest: how much it moves at all</td></tr></table>
+<tr><td><b>Snap</b></td><td>Strike: how much a harder key brightens the hit</td><td>Length of the decay and release</td><td>The envelope. Low: a hard, fast snap. Middle: a fast attack with a long decay that rings on. High: a slow swell that holds like a pad.</td></tr>
+<tr><td><b>Body</b></td><td>Ratio between the two oscillators</td><td>Bite: how hard the second works on the first, and where the formant sits</td><td>Form: complex pair, through formant, to plain wave</td></tr>
+<tr><td><b>Throb</b></td><td>Rate</td><td>Reach</td><td>Unrest: how much it moves at all</td></tr></table>
 
-<h2>Voice, cavity, swell</h2>
+<h2>Voice, filter, fractures, organs</h2>
 <ul>
-<li><b>Voice</b>: tendons (level of the third strand), stiffness, coupling between the strands, drift, volume.</li>
-<li><b>Cavity</b>: three resonances tuned to the <b>note</b> played, to the sequence's <b>scale</b> root, or <b>fixed</b> like a throat. Amount, ring, tilt, a membrane, a tube, air, dampen and stereo spread.</li>
-<li><b>Swell</b>: a twelve-stage phaser inside the cavity. Rate runs from one sweep in 100 seconds to 30 a second. <b>Motion</b> goes from a slow wave, through a wander, to a ping from each hit. <b>Glass</b> is its feedback.</li>
-<li><b>Connectors</b>: brittle (pitch and speed of the cracks), rebound (how the gaps between impulses close up), splinter (how many).</li>
-<li><b>Vesicles</b>: pressure, viscous, pulp (grit inside).</li>
+<li><b>Voice</b>: fold, sub, colour (how far the gate opens), ring (the gate's resonance), drift, spread.</li>
+<li><b>Filter</b>: three filters that move together. <b>Low</b> is two lowpasses in a row, <b>formant</b> three bands side by side, <b>high</b> two highpasses. <b>Freq</b> moves all of them, <b>span</b> pushes them apart, <b>quality</b> above the middle makes them ring and below it blends the dry sound back in, <b>centre FM</b> lets the middle one shake the outer two. The small screen shows the curve.</li>
+<li><b>Fractures</b>: brittle (pitch and speed of the cracks), rebound (how the gaps between them close up), splinter (how many), level.</li>
+<li><b>Organs</b>: pressure, viscous, pulp (grit inside), level.</li>
 </ul>
+<p>The top bar has the master <b>volume</b> and <b>reset</b>, which asks once more and then returns every control to where it starts and makes the body whole.</p>
 
 <h2>Sequence</h2>
 <p>A black chart of four bars. <b>Click</b> to place a dot, click a dot to remove it, drag to move it; hold <b>Shift</b> to land on sixteenths.
@@ -81,10 +81,13 @@ the <b>chance</b> controls decide <i>what</i> as the playhead first reaches it, 
 <li><b>Wet</b>: a 48-band vocoder opened by water it makes up itself, not by a voice. Water goes from rain through bubbles to a stream.</li>
 <li><b>Crystal</b>: a granular pitch-shifting delay: time, pitch in semitones, feedback (each repeat shifts again), crush (a coarse clock), a band-pass in the loop.</li>
 <li><b>Skin</b>: one tuned comb.</li>
+<li><b>Cavity</b>: three resonances tuned to the <b>note</b> played, to the sequence's <b>scale</b> root, or <b>fixed</b> like a throat. Amount, ring, tilt, a membrane, a tube, air, dampen.</li>
+<li><b>Swell</b>: a twelve-stage phaser inside the cavity. <b>Motion</b> goes from a slow wave, through a wander, to a ping from each hit. <b>Glass</b> is its feedback.</li>
+<li><b>Squish</b>: a limiter pushed too hard. Squish is how hard, release how fast it lets go; the readout shows how many decibels it is taking off.</li>
 </ul>
 
 <h2>Menu</h2>
-<p>Presets (twelve built in; yours are files in <code>Documents/flesh/Presets</code>), the window size from 75 to 200 percent, and MIDI learn:
+<p>Presets (fourteen built in; yours are files in <code>Documents/flesh/Presets</code>), the window size from 75 to 200 percent (or drag the grip in the bottom right corner), and MIDI learn:
 press <b>learn a control</b>, move something on screen, then move a knob on your controller. Every control is also a host parameter.
 Shift is fine control on any slider; double-click puts a control back where it started.</p>
 <p class="note">Made by De-Pattern. depatterning.gumroad.com</p>

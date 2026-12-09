@@ -21,17 +21,25 @@ async def main():
             sent = lambda: pg.evaluate('window.__sent.splice(0)')
             first = await sent(); check([m['type'] for m in first] == ['ready'], 'inside the plugin the page asks for the state and sends nothing else: ' + str([m['type'] for m in first]))
             check(await pg.evaluate("getComputedStyle(document.getElementById('wake')).display") == 'none', 'no "wake it" screen inside the plugin')
-            state = {'type': 'state', 'version': '0.1.0', 'scale': 1.25, 'cc': {'cav.amount': 74}, 'name': 'Gristle', 'params': {'tissue': 6, 'snap.r': 0.9, 'seq.tempo': 133, 'bar2.rate': 5, 'voc.on': 1},
-                     'dots': [[0, 100, 200], [], [8], [16, 32]], 'motion': [None, None, {'len': 0.9, 'pts': [[0, -1, 0], [0.3, 1, 0], [0.6, -1, 0], [0.9, 1, 0]]}, None, None]}
+            state = {'type': 'state', 'version': '0.2.0', 'scale': 1.25, 'cc': {'cav.amount': 74}, 'name': 'Gristle', 'params': {'tissue': 6, 'snap.r': 0.9, 'seq.tempo': 133, 'bar2.rate': 5, 'voc.on': 1},
+                     'dots': [[0, 100, 200], [], [8], [16, 32]], 'motion': [None, {'len': 0.9, 'pts': [[0, -1, 0], [0.3, 1, 0], [0.6, -1, 0], [0.9, 1, 0]]}, None, None],
+                     'body': {'ribs': [0, 0, 0, 0, 0, 0, 0, 0, 1] + [0] * 15, 'ribU': [0] * 8 + [0.6] + [0] * 15, 'orgs': [0, 0, 0, 1]}}
             await pg.evaluate('s => window.__host(s)', state); await pg.wait_for_timeout(200)
             check(await pg.evaluate("fleshPage.P[PIDX['tissue']]") == 6 and await pg.evaluate("document.querySelectorAll('.mat')[6].getAttribute('aria-pressed')") == 'true', 'the state sets the controls: tissue Offal')
             check(await pg.evaluate("document.getElementById('pnm').textContent") == 'Gristle', "the sound's name shows")
-            check(await pg.evaluate("document.querySelectorAll('#tools button')[2].classList.contains('mo')"), 'the twist tool shows its recorded motion')
-            check(await sent() == [], 'taking the state sends nothing back')
+            check(await pg.evaluate("document.querySelectorAll('#tools button')[1].classList.contains('mo')"), 'the twist tool shows its recorded motion')
+            check(await pg.evaluate("fleshPage.model.masks().ribs[8] === 1 && fleshPage.model.masks().orgs[3] === 1 && document.getElementById('rRibs').textContent === '1 broken'"), 'the state breaks the rib and cuts the organ it names')
+            s = await sent(); check(all(m['type'] in ('ribs', 'orgs') and m['quiet'] == 1 for m in s), 'taking the state sends nothing back but the body, quietly: ' + str([m['type'] for m in s]))
             await pg.evaluate("window.__host({ type: 'params', v: { 'cav.ring': 0.9 } })"); await pg.wait_for_timeout(100)
             check(abs(await pg.evaluate("fleshPage.P[PIDX['cav.ring']]") - 0.9) < 1e-6 and await sent() == [], 'a parameter the host moved is shown and not echoed')
             box = await pg.locator('#vs .hit').nth(0).bounding_box(); await pg.mouse.click(box['x'] + box['width'] * 0.25, box['y'] + box['height'] / 2); await pg.wait_for_timeout(100)
-            s = await sent(); check(len(s) == 1 and s[0]['type'] == 'set' and s[0]['id'] == 'tendons' and 0.15 < s[0]['v'] < 0.35, 'moving a slider sends that one parameter: ' + str(s))
+            s = await sent(); check(len(s) == 1 and s[0]['type'] == 'set' and s[0]['id'] == 'fold' and 0.15 < s[0]['v'] < 0.35, 'moving a slider sends that one parameter: ' + str(s))
+            # the blade: a click on a rib's ring breaks it, a double-click there mends it
+            await pg.keyboard.press('4'); pt = await pg.evaluate("(() => { const m = fleshPage.model, c = document.getElementById('cv'), r = c.getBoundingClientRect(), k = r.width / c.width, q = m.ribs[11]; return [r.left + q.scr[60] * k, r.top + q.scr[61] * k]; })()")
+            await pg.mouse.move(pt[0], pt[1]); await pg.wait_for_timeout(80); await pg.mouse.down(); await pg.mouse.up(); await pg.wait_for_timeout(100); s = await sent()
+            rb = [m for m in s if m['type'] == 'ribs']; check(len(rb) == 1 and rb[0]['quiet'] == 0 and sum(rb[0]['mask']) == 2, 'a click on the ring breaks a rib and tells the plugin: ' + str([m['type'] for m in s]))
+            await pg.wait_for_timeout(600); pt = await pg.evaluate("(() => { const m = fleshPage.model, c = document.getElementById('cv'), r = c.getBoundingClientRect(), k = r.width / c.width, i = m.ribs.findIndex((q, j) => q.brk > 0 && j !== 8), q = m.ribs[i], n = Math.round(q.brk * 36); return [r.left + q.scr[n * 3] * k, r.top + q.scr[n * 3 + 1] * k]; })()")
+            await pg.mouse.dblclick(pt[0], pt[1]); await pg.wait_for_timeout(100); s = await sent(); rb = [m for m in s if m['type'] == 'ribs']; check(rb and sum(rb[-1]['mask']) == 1, 'a double-click on a broken rib mends it'); await pg.keyboard.press('1')
             await pg.keyboard.down('a'); await pg.wait_for_timeout(50); await pg.keyboard.up('a'); await pg.wait_for_timeout(50); s = await sent()
             check([m['type'] for m in s] == ['on', 'off'] and s[0]['n'] == 48, 'a key plays a note: ' + str(s))
             await pg.keyboard.press('x'); await pg.keyboard.down('a'); await pg.keyboard.up('a'); await pg.wait_for_timeout(50); s = await sent()
@@ -41,11 +49,12 @@ async def main():
             await pg.click('#bMenu'); await pg.evaluate("window.__host({ type: 'presets', names: ['Mine'] })"); await pg.wait_for_timeout(100)
             check(await pg.evaluate("getComputedStyle(document.getElementById('pname')).color") == 'rgb(255, 255, 255)', 'the preset name is typed in white')
             check(await pg.locator('#menu [data-v]').count() == 5 and await pg.evaluate("document.querySelector('#menu [data-v=\"1.25\"]').getAttribute('aria-pressed')") == 'true', 'the window sizes are offered, 125 chosen')
-            await pg.click('#pSave'); s = await sent(); check(any(m['type'] == 'presetSave' and m['name'] == 'Gristle' and '"flesh":1' in m['json'] for m in s), 'saving sends the sound to the plugin')
-            await pg.click('#mLearn'); check(not await pg.evaluate("document.getElementById('menu').classList.contains('on')"), 'learn closes the menu so any control can be touched'); await pg.click('#tBody'); box = await pg.locator('#cvs .hit').nth(0).bounding_box(); await pg.mouse.click(box['x'] + 30, box['y'] + 10); await pg.wait_for_timeout(100); s = await sent()
+            await pg.click('#pSave'); s = await sent(); check(any(m['type'] == 'presetSave' and m['name'] == 'Gristle' and '"flesh":2' in m['json'] and '"body"' in m['json'] for m in s), 'saving sends the sound to the plugin')
+            await pg.click('#mLearn'); check(not await pg.evaluate("document.getElementById('menu').classList.contains('on')"), 'learn closes the menu so any control can be touched'); await pg.click('#tFx'); box = await pg.locator('#cvs .hit').nth(0).bounding_box(); await pg.mouse.click(box['x'] + 30, box['y'] + 10); await pg.wait_for_timeout(100); s = await sent()
             check(any(m['type'] == 'learn' and m['id'] == 'cav.amount' for m in s), 'learn: touching a control names it to the plugin')
             # readouts must not move their neighbours
-            def pos(): return pg.evaluate("['bHold','bQuiet','bMenu','tBody','bRec'].map(i => document.getElementById(i).getBoundingClientRect().left)")
+            await pg.click('#tBody'); check(await pg.evaluate("getComputedStyle(document.getElementById('grip')).display") != 'none' and await pg.locator('#bReset').count() == 1 and await pg.locator('#vol .hit').count() == 1, 'the corner grip, the reset button and the master volume are there')
+            def pos(): return pg.evaluate("['bHold','bQuiet','bReset','bMenu','tBody','bRec','vol'].map(i => document.getElementById(i).getBoundingClientRect().left)")
             a = await pos(); await pg.evaluate("document.getElementById('rVoices').textContent='8'; document.getElementById('rOut').textContent='−100.0'; document.getElementById('rVal').textContent='100'; document.getElementById('rStress').textContent='100'; document.getElementById('pnm').textContent='A very long name for a sound indeed yes'"); c = await pos()
             check(a == c, 'the readouts keep their width: nothing beside them moves')
             check(not errs, 'no page errors: ' + str(errs[:3])); await b.close()

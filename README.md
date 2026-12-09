@@ -1,9 +1,11 @@
 # flesh
 
-A small body you play, by De-Pattern. Each voice is three strings (tendons) joined by bone connectors that crack in quick
-bursts, with vesicles that squeeze wet noise and burst. It sounds inside a tuned cavity with a twelve-stage swell, then
-passes three thin layers: wet (a 48-band vocoder driven by water), crystal (a granular pitch delay) and skin (a comb).
-A four-bar sequence of dots decides its own notes as it plays.
+A rib cage you play, by De-Pattern. Each voice is two oscillators working on each other, heard three ways and blended by one
+control: as a complex pair (one bends the other, the result is folded), as a formant (each cycle lets out one shaped pulse)
+and as a plain rich wave with a sub-octave and breath. Each voice passes a lowpass gate, then the sum goes through three
+linked filters, a tuned cavity with a twelve-stage swell, three thin layers (wet, crystal, skin) and a limiter that squashes.
+Break a rib and every note gets a cluster of cracks; cut an organ and it squelches. A four-bar sequence of dots decides its
+own notes as it plays.
 
 ## Install
 
@@ -19,18 +21,22 @@ Apple, so clear the download flag once in Terminal:
 
 ## Playing
 
-`flesh-quick-start.pdf` (in every download, source in `docs/quick-start.html`) covers the tissues, the five tools, the three
-dials, the cavity and swell, the sequence and the three layers.
+`flesh-quick-start.pdf` (in every download, source in `docs/quick-start.html`) covers the tissues, the four tools, the three
+dials, the filter, fractures and organs, the sequence and the effects.
 
-In short: pick a tissue, hold a note, and drag on the body with a tool. Tug bends and tightens, pinch sets the pluck, twist
-winds the strands, split makes the connectors fragile, crush presses the vesicles. Stress builds as you pull; past the limit
-the connectors crack again. "Rec motion" loops one drag on the current tool, in the engine, so it plays with the window closed.
+In short: pick a tissue, hold a note, and work the body with a tool. Pull: take hold anywhere and stretch (it bends the pitch,
+opens the bite and springs back). Twist: drag across to wind it round the spine (the second oscillator slides, the fold
+rises). Press: drag down to squash it (density, darker filters; it stays where you leave it). Cut: the ring shows where a rib
+will break when you click; drag the blade through an organ to open it; double-click the ring on something broken to mend it.
+Stress builds as you work it; past the limit every broken rib cracks again and the cut organs are wrung, so quick gestures
+make trills of fractures. "Rec motion" loops one drag on the current tool, in the engine, so it plays with the window closed.
 
 ## Menu
 
-Presets (twelve built in; yours are files in `Documents/flesh/Presets`), the window size, and MIDI learn ("learn a control",
+Presets (fourteen built in; yours are files in `Documents/flesh/Presets`), the window size, and MIDI learn ("learn a control",
 move something on screen, then a knob on your controller). Every control is also a host parameter, so a host can automate it.
-`Z` and `X` slide the on-screen keys by octaves.
+`Z` and `X` slide the on-screen keys by octaves. `Reset` (asked twice) returns every control to where it starts and
+makes the body whole. The grip in the bottom right corner resizes the window.
 
 ## Source
 
@@ -41,7 +47,7 @@ move something on screen, then a knob on your controller). Every control is also
   `ui/core.js` by `node tools/gen_params.js`.
 - `Source/Plugin/`: the JUCE plugin and standalone app.
 - `tools/`: checks. `test.js` checks tuning, level and bounds of the page's engine; `engine_check` compares the C++ engine
-  with the page's sample by sample on 27 scenes (both draw their random numbers from the same generator); `plugin_check`
+  with the page's sample by sample on 36 scenes (both draw their random numbers from the same generator); `plugin_check`
   runs the processor with no window.
 
 The note-deciding sequence follows the CHANCE mode of the Ravel FM-1 firmware (github.com/De-Pattern/Ravel_FM1).

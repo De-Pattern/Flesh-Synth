@@ -4,10 +4,11 @@
 'use strict';
 const $ = id => document.getElementById(id), clamp = (v, a, b) => v < a ? a : v > b ? b : v, esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const NATIVE = !!window.fleshNative, NOTE = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'], noteName = n => NOTE[((n % 12) + 12) % 12] + (Math.floor(n / 12) - 1);
-const AX = [['together', 'splayed', 'tension'], ['near the end', 'the middle', 'hardness'], ['unwound', 'wound', 'grind'], ['whole', 'brittle', 'fragile'], ['thin', 'viscous', 'pressure']], SPRING = [1, 0, 1, 0, 0], TOOLTAG = ['Tu', 'Pi', 'Tw', 'Sp', 'Cr'];
-let P = pDefaults(), dots = DOTS0(), motion = [null, null, null, null, null], node = null, synced = !NATIVE, page = 0, tool = 0, down = false, armed = false, take = null, hold = false, kbase = 36, selBar = 0, stale = true;
-let viz = { rms: 0, act: 0, stress: 0, snaps: 0, pops: 0, T: 0, th: 0, pv: 0, tx: [0, 0, 0, 0, 0], ty: [0, 0, 0, 0, 0], mon: [0, 0, 0, 0, 0], mt: [0, 0, 0, 0, 0], sb: 0, sc: 0, si: -1, sstep: 0, run: 0, ph: null, on: null, bands: null }, got = false, lastSnaps = 0, lastPops = 0;
-let presetName = 'Sinew', userPresets = [], CC = {}, midi = null, learnOn = 0, learnId = '', learnMsg = '', VERSION = '', SCALE = 1, menuOpen = false;
+const AX = [['', 'grab it and stretch: it springs back', 'bend'], ['unwind', 'wind', 'tilt'], ['lean', 'lean', 'squash'], ['click the ring to break a rib · drag through an organ · double-click mends', '', 'blade']], SPRING = [1, 1, 0, 0], NTOOL = 4;
+const ICON = ['<path d="M10 17V6M10 6l-3.5 3.5M10 6l3.5 3.5"/><circle cx="10" cy="17" r="1.6"/>', '<path d="M4.5 9a5.5 5.5 0 0 1 10-2.5M15.5 11a5.5 5.5 0 0 1-10 2.5"/><path d="M14.8 3.2v3.5h-3.5M5.2 16.8v-3.5h3.5"/>', '<path d="M3 10h14M10 2v5M10 7 7.8 4.8M10 7l2.2-2.2M10 18v-5M10 13l-2.2 2.2M10 13l2.2 2.2"/>', '<path d="M4 16 15.5 4.5c1 1.6.6 3.4-.7 4.7L8 16z"/><path d="M4 16l-1.5 1.5"/>'];
+let P = pDefaults(), dots = DOTS0(), motion = [null, null, null, null], node = null, synced = !NATIVE, page = 0, tool = 0, down = false, armed = false, take = null, hold = false, kbase = 36, selBar = 0, stale = true;
+let viz = { rms: 0, act: 0, stress: 0, fires: 0, pops: 0, T: 0, th: 0, gv: 0, gr: 0, tx: [0, 0, 0, 0], ty: [0, 0, 0, 0], mon: [0, 0, 0, 0], mt: [0, 0, 0, 0], vn: [], va: [], sis: null, sb: 0, sc: 0, si: -1, sstep: 0, run: 0, ph: null, on: null, bands: null }, got = false, lastFires = 0, lastPops = 0;
+let presetName = 'Flesh', userPresets = [], CC = {}, midi = null, learnOn = 0, learnId = '', learnMsg = '', VERSION = '', SCALE = 1, menuOpen = false;
 const dirty = new Set(), PAINT = [], held = new Set();
 const post = m => { if (node && synced) node.port.postMessage(m); };
 const val = id => P[PIDX[id]];
@@ -19,7 +20,7 @@ const sendMotion = t => { const m = motion[t]; post({ type: 'motion', tool: t, l
 
 // ---------- controls ----------
 const fmt100 = id => String(Math.round(p01(id, val(id)) * 100));
-const FMT = { 'sw.rate': v => v < 1 ? v.toFixed(2).slice(1) : v < 10 ? v.toFixed(1) : String(Math.round(v)), 'cry.time': v => v < 1 ? String(Math.round(v * 1000)) : v.toFixed(2), 'cry.pitch': v => (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v), 'comb.tune': v => v < 1000 ? String(Math.round(v)) : (v / 1000).toFixed(1) + 'k',
+const FMT = { 'sw.rate': v => v < 1 ? v.toFixed(2).slice(1) : v < 10 ? v.toFixed(1) : String(Math.round(v)), 'cry.time': v => v < 1 ? String(Math.round(v * 1000)) : v.toFixed(2), 'cry.pitch': v => (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v), 'sis.freq': v => v < 1000 ? String(Math.round(v)) : (v / 1000).toFixed(1) + 'k', 'sis.q': v => (v > 0.005 ? '+' : v < -0.005 ? '−' : '') + Math.round(Math.abs(v) * 100), 'comb.tune': v => v < 1000 ? String(Math.round(v)) : (v / 1000).toFixed(1) + 'k',
   'voc.source': v => v < 0.5 ? 'rain' : v < 1.5 ? 'bubl' : 'strm', 'voc.shift': v => (v > 0.005 ? '+' : v < -0.005 ? '−' : '') + Math.round(Math.abs(v) * 100), 'seq.center': v => (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v) };
 function slider(parent, id, label) { const el = document.createElement('div'); el.className = 'sl'; el.innerHTML = '<div class="t">' + label + '</div><div class="hit"><div class="tr"><s></s></div></div><div class="v"></div>'; parent.appendChild(el);
   const hit = el.querySelector('.hit'), cap = el.querySelector('s'), v = el.querySelector('.v'); let last = NaN, t0 = 0, x0 = 0, drag = false;
@@ -39,14 +40,14 @@ function rep(el, fn) { let t = 0, n = 0; const stop = () => { clearTimeout(t); t
 $('mats').innerHTML = TISSUES.map((m, i) => '<button class="mat" data-i="' + i + '"><b></b>' + m[0] + '<span>' + m[1] + '</span></button>').join('');
 $('mats').addEventListener('click', e => { const b = e.target.closest('.mat'); if (b) setP('tissue', +b.dataset.i, true); });
 { let last = -1; PAINT.push(() => { const x = Math.round(val('tissue')); if (x === last) return; last = x; document.querySelectorAll('.mat').forEach((b, i) => b.setAttribute('aria-pressed', i === x)); }); }
-[['tendons', 'tendons'], ['stiffness', 'stiffness'], ['coupling', 'coupling'], ['drift', 'drift'], ['volume', 'volume']].forEach(a => slider($('vs'), a[0], a[1]));
-seg('cavMode', 'cav.mode', ['note', 'scale', 'fixed']);
-['amount', 'ring', 'tilt', 'membrane', 'tube', 'air', 'dampen', 'spread'].forEach(n => slider($('cvs'), 'cav.' + n, n));
-toggle($('swOn'), 'sw.on'); [['rate', 'rate'], ['depth', 'depth'], ['colour', 'colour'], ['glass', 'glass'], ['motion', 'motion'], ['mix', 'amount']].forEach(a => slider($('sws'), 'sw.' + a[0], a[1]));
-['brittle', 'rebound', 'splinter'].forEach(n => slider($('bns'), 'bone.' + n, n)); ['pressure', 'viscous', 'pulp'].forEach(n => slider($('vcs'), 'ves.' + n, n));
+[['fold', 'fold'], ['sub', 'sub'], ['colour', 'colour'], ['ring', 'ring'], ['drift', 'drift'], ['spread', 'spread']].forEach(a => slider($('vs'), a[0], a[1]));
+slider($('vol'), 'volume', 'volume');
+seg('sisMode', 'sis.mode', ['low', 'formant', 'high']);
+[['freq', 'freq'], ['span', 'span'], ['q', 'quality'], ['fm', 'centre fm'], ['mix', 'amount']].forEach(a => slider($('sss'), 'sis.' + a[0], a[1]));
+['brittle', 'rebound', 'splinter', 'level'].forEach(n => slider($('bns'), 'bone.' + n, n)); ['pressure', 'viscous', 'pulp', 'level'].forEach(n => slider($('vcs'), 'ves.' + n, n));
 
 // dials: the dot inside moves two things, the ring of ticks a third
-const DIALS = [['snap', 'Snap', 'x  attack trim', 'y  length', 'ring  force'], ['marrow', 'Marrow', 'x  cavity', 'y  density', 'ring  bone · sac'], ['throb', 'Throb', 'x  rate', 'y  reach', 'ring  unrest']];
+const DIALS = [['snap', 'Snap', 'x  strike', 'y  length', 'ring  snap to swell'], ['body', 'Body', 'x  ratio', 'y  bite', 'ring  form'], ['throb', 'Throb', 'x  rate', 'y  reach', 'ring  unrest']];
 $('dials').innerHTML = DIALS.map(d => { let t = ''; for (let i = 0; i <= 40; i++) { const a = (-225 + i * 270 / 40) * Math.PI / 180, r1 = i % 5 ? 50 : 53; t += '<line x1="' + (55 + Math.cos(a) * 46).toFixed(2) + '" y1="' + (55 + Math.sin(a) * 46).toFixed(2) + '" x2="' + (55 + Math.cos(a) * r1).toFixed(2) + '" y2="' + (55 + Math.sin(a) * r1).toFixed(2) + '" stroke-linecap="round"/>'; }
   return '<div class="dial" id="d_' + d[0] + '"><svg width="110" height="110" viewBox="0 0 110 110"><defs><radialGradient id="f' + d[0] + '" cx="38%" cy="30%"><stop offset="0" stop-color="#ddd7cd"/><stop offset="1" stop-color="#a69d93"/></radialGradient></defs><g class="tk">' + t + '</g><circle cx="55" cy="58" r="39" fill="rgba(0,0,0,.28)"/><circle cx="55" cy="55" r="39" fill="url(#f' + d[0] + ')" stroke="rgba(0,0,0,.35)" stroke-width="1"/><ellipse cx="44" cy="40" rx="16" ry="9" fill="rgba(255,255,255,.16)" transform="rotate(-28 44 40)"/><circle class="dot" cx="55" cy="55" r="5" fill="#6a1f2a"/></svg><div><div class="n">' + d[1] + '</div><small>' + d[2] + '<br>' + d[3] + '<br>' + d[4] + '</small></div></div>'; }).join('');
 DIALS.forEach(d => { const id = d[0], el = $('d_' + id), svg = el.querySelector('svg'), dot = el.querySelector('.dot'), tk = el.querySelectorAll('.tk line'); let mode = 0, lx = NaN, ly = NaN, lr = NaN, y0 = 0, r0 = 0;
@@ -62,23 +63,38 @@ DIALS.forEach(d => { const id = d[0], el = $('d_' + id), svg = el.querySelector(
     if (r !== lr) { lr = r; tk.forEach((l, i) => { const on = i / 40 <= r + 1e-6 && r > 0.001; l.setAttribute('stroke', on ? '#e0414f' : 'rgba(233,230,234,.5)'); l.setAttribute('stroke-width', on ? 1.8 : 1.1); }); } }); });
 
 // ---------- the body: tools, the hand, recorded motion ----------
-const model = new FleshModel($('cv')), scr = $('screen'); let hx = 0, hy = 0;
-$('tools').innerHTML = TOOLS.map((t, i) => '<button data-i="' + i + '" title="' + t + ' (' + (i + 1) + ')">' + TOOLTAG[i] + '<i></i></button>').join('');
-$('tools').addEventListener('pointerdown', e => e.stopPropagation());
+const model = new FleshModel($('cv')), scr = $('screen'); let hx = 0, hy = 0, d0 = [0, 0], v0 = [0, 0], over = false, brokeAt = 0, sliced = false;
+$('tools').innerHTML = TOOLS.map((t, i) => '<button data-i="' + i + '" title="' + t + ' (' + (i + 1) + ')" aria-label="' + t + '"><svg viewBox="0 0 20 20">' + ICON[i] + '</svg><i></i></button>').join('');
+$('tools').addEventListener('pointerdown', e => e.stopPropagation()); $('tools').addEventListener('dblclick', e => e.stopPropagation());
 $('tools').addEventListener('click', e => { const b = e.target.closest('button'); if (b) pickTool(+b.dataset.i); });
-function pickTool(i) { tool = i; paintTool(); }
+function pickTool(i) { tool = clamp(i, 0, NTOOL - 1); model.state.target = null; paintTool(); }
 function paintTool() { document.querySelectorAll('#tools button').forEach((b, i) => { b.setAttribute('aria-pressed', i === tool); b.classList.toggle('mo', !!motion[i]); }); $('rTool').textContent = TOOLS[tool]; $('rAx').textContent = AX[tool][2]; $('cx0').textContent = AX[tool][0]; $('cx1').textContent = AX[tool][1]; $('cy1').textContent = AX[tool][2] + ' ↑';
   $('bRec').setAttribute('aria-pressed', armed); $('bRec').textContent = take ? 'recording' : armed ? 'draw it' : 'rec motion'; const m = motion[tool]; $('cst').textContent = take ? 'recording ' + TOOLS[tool] : armed ? 'the next drag on the body is kept, and loops' : m ? TOOLS[tool] + ' loops every ' + m.len.toFixed(1) + ' s' : ''; }
 const handAt = e => { const r = scr.getBoundingClientRect(); return [clamp((e.clientX - r.left) / r.width * 2 - 1, -1, 1), clamp(1 - (e.clientY - r.top) / r.height * 2, -1, 1)]; };
-function moveHand(e) { [hx, hy] = handAt(e); setP(TOOLS[tool] + '.x', hx, true); setP(TOOLS[tool] + '.y', hy, true); if (take) { const t = (performance.now() - take.t0) / 1000; if (take.pts.length < 512 && (!take.pts.length || t - take.pts[take.pts.length - 1][0] > 0.012)) take.pts.push([+t.toFixed(3), +hx.toFixed(4), +hy.toFixed(4)]); } }
-scr.addEventListener('pointerdown', e => { scr.setPointerCapture(e.pointerId); down = true; if (motion[tool]) post({ type: 'hold', tool, on: 1 }); if (armed) { take = { t0: performance.now(), pts: [] }; paintTool(); } moveHand(e); });
-scr.addEventListener('pointermove', e => { if (down) moveHand(e); });
-function lift() { if (!down) return; down = false; if (take) { const len = (performance.now() - take.t0) / 1000; if (take.pts.length > 3 && len > 0.15) { motion[tool] = { len: +len.toFixed(3), pts: take.pts }; sendMotion(tool); } take = null; armed = false; } if (motion[tool]) post({ type: 'hold', tool, on: 0 }); paintTool(); }
+// what is broken and what is cut: kept by the page, told to the engine, saved with the sound
+function sendBody(quiet) { const m = model.masks(); post({ type: 'ribs', mask: m.ribs, u: m.ribU, quiet: quiet ? 1 : 0 }); post({ type: 'orgs', mask: m.orgs, quiet: quiet ? 1 : 0 }); $('rRibs').textContent = m.ribs.reduce((a, b) => a + b, 0) + ' broken'; $('rOrgs').textContent = m.orgs.reduce((a, b) => a + b, 0) + ' cut'; }
+// the four tools. Pull and twist are measured from where the body was taken hold of and spring back; press is pushed further from where it
+// was left and stays; cut is the blade: its ring finds a rib to break, and drawn through an organ it opens it.
+function moveHand(e) { [hx, hy] = handAt(e); const T = TOOLS[tool]; let x = hx, y = hy;
+  if (tool === 0 || tool === 1) { x = clamp((hx - d0[0]) * 1.6, -1, 1); y = clamp((hy - d0[1]) * 1.6, -1, 1); } else if (tool === 2) { x = clamp(v0[0] + (hx - d0[0]), -1, 1); y = clamp(v0[1] - (hy - d0[1]) * 1.3, -1, 1); }
+  if (tool === 3) { const p = model.hand(hx, hy), tr = model.state.trail; tr.push(p); if (tr.length > 40) tr.shift(); const hit = model.pick(p[0], p[1]); if (hit && hit.kind === 'org' && !hit.broken && tr.length > 3 && model.sliceOrg(hit.org)) { sliced = true; sendBody(); } }
+  setP(T + '.x', x, true); setP(T + '.y', y, true); if (take) { const t = (performance.now() - take.t0) / 1000; if (take.pts.length < 512 && (!take.pts.length || t - take.pts[take.pts.length - 1][0] > 0.012)) take.pts.push([+t.toFixed(3), +x.toFixed(4), +y.toFixed(4)]); } }
+scr.addEventListener('pointerdown', e => { scr.setPointerCapture(e.pointerId); down = true; sliced = false; [hx, hy] = handAt(e); d0 = [hx, hy]; v0 = [val(TOOLS[tool] + '.x'), val(TOOLS[tool] + '.y')]; const p = model.hand(hx, hy); if (tool === 0) model.grabAt(p[0], p[1]); model.state.trail = [];
+    if (motion[tool]) post({ type: 'hold', tool, on: 1 }); if (armed) { take = { t0: performance.now(), pts: [] }; paintTool(); } moveHand(e); });
+scr.addEventListener('pointermove', e => { over = true; if (down) moveHand(e); else { [hx, hy] = handAt(e); } if (tool === 3) { const p = model.hand(hx, hy); model.state.target = model.pick(p[0], p[1]); } });
+scr.addEventListener('pointerleave', () => { over = false; model.state.target = null; });
+function lift() { if (!down) return; down = false; if (tool === 3 && !sliced && Math.hypot(hx - d0[0], hy - d0[1]) < 0.03) { const p = model.hand(hx, hy), hit = model.pick(p[0], p[1]); if (hit && hit.kind === 'rib' && !hit.broken && model.breakRib(hit.rib, hit.u)) { brokeAt = performance.now(); sendBody(); } } model.state.trail = []; if (take) { const len = (performance.now() - take.t0) / 1000; if (take.pts.length > 3 && len > 0.15) { motion[tool] = { len: +len.toFixed(3), pts: take.pts }; sendMotion(tool); } take = null; armed = false; } if (motion[tool]) post({ type: 'hold', tool, on: 0 }); paintTool(); }
 scr.addEventListener('pointerup', lift); scr.addEventListener('pointercancel', lift);
-scr.addEventListener('dblclick', () => { setP(TOOLS[tool] + '.x', 0, true); setP(TOOLS[tool] + '.y', 0, true); });
+scr.addEventListener('dblclick', e => { if (tool === 3) { [hx, hy] = handAt(e); const p = model.hand(hx, hy), hit = model.pick(p[0], p[1]); if (hit && hit.broken && performance.now() - brokeAt > 450 && !sliced) { if (hit.kind === 'rib' ? model.mendRib(hit.rib) : model.mendOrg(hit.org)) sendBody(); } return; } setP(TOOLS[tool] + '.x', 0, true); setP(TOOLS[tool] + '.y', 0, true); });
 $('bRec').addEventListener('click', () => { armed = !armed; paintTool(); });
 $('bClr').addEventListener('click', () => { if (motion[tool]) { motion[tool] = null; sendMotion(tool); } armed = false; paintTool(); });
-function recoil(dt) { for (let t = 0; t < 5; t++) { if (!SPRING[t] || (down && tool === t)) continue; for (const ax of ['.x', '.y']) { const id = TOOLS[t] + ax, v = val(id); if (v !== 0) setP(id, Math.abs(v) < 0.004 ? 0 : v * Math.exp(-dt * 9)); } } }
+function recoil(dt) { for (let t = 0; t < NTOOL; t++) { if (!SPRING[t] || (down && tool === t) || motion[t]) continue; for (const ax of ['.x', '.y']) { const id = TOOLS[t] + ax, v = val(id); if (v !== 0) setP(id, Math.abs(v) < 0.004 ? 0 : v * Math.exp(-dt * 9)); } } }
+// reset: every control back to where it starts, the body whole again. It asks once more first.
+{ const b = $('bReset'); let t = 0; b.addEventListener('click', () => { if (!t) { b.textContent = 'sure?'; b.setAttribute('aria-pressed', true); t = setTimeout(() => { t = 0; b.textContent = 'reset'; b.setAttribute('aria-pressed', false); }, 2500); return; } clearTimeout(t); t = 0; b.textContent = 'reset'; b.setAttribute('aria-pressed', false); post({ type: 'panic' }); held.clear(); paintKeys(); const p = {}; PDEF.forEach(d => { p[d[0]] = d[5]; }); restore({ p, dots: DOTS0(), motion: [], body: null }); presetName = 'init'; namePreset(); }); }
+// the corner grip: drag it and the window follows (in the plugin and the app; a browser window has its own edge)
+{ const gr = $('grip'); if (!NATIVE) gr.style.display = 'none'; let on = false, x0 = 0, y0 = 0, s0 = 1, tl = 0; gr.addEventListener('pointerdown', e => { gr.setPointerCapture(e.pointerId); on = true; x0 = e.screenX; y0 = e.screenY; s0 = SCALE; e.stopPropagation(); });
+  gr.addEventListener('pointermove', e => { if (!on) return; const v = clamp(s0 + Math.max((e.screenX - x0) / 1280, (e.screenY - y0) / 830), 0.5, 3), now = performance.now(); if (Math.abs(v - SCALE) > 0.004 && now - tl > 50) { tl = now; SCALE = +v.toFixed(3); post({ type: 'scale', v: SCALE }); } });
+  const up = () => { if (on) { on = false; paintMenu(); } }; gr.addEventListener('pointerup', up); gr.addEventListener('pointercancel', up); }
 
 // ---------- keys: four octaves and a C, sliding with Z and X ----------
 const keys = $('keys'), WHITE = [0, 2, 4, 5, 7, 9, 11], KEYMAP = { a: 0, w: 1, s: 2, e: 3, d: 4, f: 5, t: 6, g: 7, y: 8, h: 9, u: 10, j: 11, k: 12, o: 13, l: 14, p: 15, ';': 16 }; let kEls = [];
@@ -94,7 +110,7 @@ function noteOff(n, force) { if (!node || val('seq.run') >= 0.5 || (hold && !for
 const kd = {};
 window.addEventListener('keydown', e => { if (e.target && e.target.tagName === 'INPUT') return; if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return; const k = e.key.toLowerCase();
   if (k === 'z' || k === 'x') { const nb = clamp(kbase + (k === 'z' ? -12 : 12), 12, 72); if (nb !== kbase) { kbase = nb; buildKeys(); } return; }
-  if (k >= '1' && k <= '5' && page === 0) { pickTool(+k - 1); return; } if (k === ' ') { e.preventDefault(); setRun(val('seq.run') < 0.5); return; } if (k === 'escape') { if (menuOpen) toggleMenu(false); return; }
+  if (k >= '1' && k <= '4' && page === 0) { pickTool(+k - 1); return; } if (k === ' ') { e.preventDefault(); setRun(val('seq.run') < 0.5); return; } if (k === 'escape') { if (menuOpen) toggleMenu(false); return; }
   if (KEYMAP[k] !== undefined && kd[k] === undefined) { e.preventDefault(); kd[k] = kbase + 12 + KEYMAP[k]; noteOn(kd[k], 0.8); } });
 window.addEventListener('keyup', e => { const k = e.key.toLowerCase(); if (kd[k] !== undefined) { noteOff(kd[k]); delete kd[k]; } });
 $('bHold').addEventListener('click', () => { hold = !hold; $('bHold').setAttribute('aria-pressed', hold); if (!hold) { for (const n of Array.from(held)) noteOff(n, true); } });
@@ -153,6 +169,10 @@ const FX = [['voc', 'Wet', 'Forty-eight bands, each opened and shut by water rat
   ['cry', 'Crystal', 'Grains cut from a delay and replayed at another pitch, through a narrow band, a coarse clock and a worn echo chip.', [['time', 'time'], ['pitch', 'pitch'], ['fb', 'feedback'], ['crush', 'crush'], ['band', 'band'], ['mix', 'amount']]],
   ['comb', 'Skin', 'One short tuned echo: a taut surface the sound rings against.', [['tune', 'tune'], ['fb', 'ring'], ['damp', 'damp'], ['mix', 'amount']]]];
 $('fx').innerHTML = FX.map(f => '<div class="fxb"><div class="hd"><div class="lab">' + f[1] + '</div><button class="tog" id="on_' + f[0] + '" aria-label="' + f[1] + ' on"></button></div><canvas id="c_' + f[0] + '"></canvas><p>' + f[2] + '</p><div class="box" id="b_' + f[0] + '"></div></div>').join('');
+$('fx').insertAdjacentHTML('beforeend', '<div class="fxb room"><div class="hd"><div class="lab">cavity</div></div><div class="box"><div class="seg" id="cavMode" style="margin-bottom:5px"></div><div id="cvs"></div></div><div class="hd"><div class="lab">swell</div><button class="tog" id="swOn" aria-label="swell on"></button></div><div class="box"><div id="sws"></div></div><div class="hd"><div class="lab">squish</div><div class="lab" id="rGr" style="width:70px;text-align:right;color:var(--dim);white-space:nowrap;margin-left:auto;margin-right:8px"></div><button class="tog" id="cpOn" aria-label="squish on"></button></div><div class="box"><div id="cps"></div></div></div>');
+seg('cavMode', 'cav.mode', ['note', 'scale', 'fixed']); ['amount', 'ring', 'tilt', 'membrane', 'tube', 'air', 'dampen'].forEach(n => slider($('cvs'), 'cav.' + n, n));
+toggle($('swOn'), 'sw.on'); [['rate', 'rate'], ['depth', 'depth'], ['colour', 'colour'], ['glass', 'glass'], ['motion', 'motion'], ['mix', 'amount']].forEach(a => slider($('sws'), 'sw.' + a[0], a[1]));
+toggle($('cpOn'), 'comp.on'); [['squish', 'squish'], ['rel', 'release'], ['mix', 'amount']].forEach(a => slider($('cps'), 'comp.' + a[0], a[1]));
 FX.forEach(f => { toggle($('on_' + f[0]), f[0] + '.on'); f[3].forEach(a => slider($('b_' + f[0]), f[0] + '.' + a[0], a[1])); });
 const fxC = FX.map(f => $('c_' + f[0])); let fxT = 0; const wetB = new Float32Array(48), grains = [];
 function drawFx(dt) { fxT += dt; const D = sD;
@@ -165,25 +185,37 @@ function drawFx(dt) { fxT += dt; const D = sD;
   { const c = fxC[2], g = c.getContext('2d'), W = c.width, H = c.height, on = val('comb.on') >= 0.5, f0 = val('comb.tune'), fb = val('comb.fb'), dm = val('comb.damp'); g.clearRect(0, 0, W, H); g.strokeStyle = on ? '#d8404a' : '#4a4553'; g.lineWidth = 1.4 * D; g.beginPath();
     for (let x = 0; x <= W; x += 2) { const f = 30 * Math.pow(600, x / W), ph = 6.2832 * f / f0, r = fb * (1 - dm * 0.7 * clamp(Math.log2(f / 30) / 9, 0, 1)), m = 1 / Math.sqrt(1 + r * r - 2 * r * Math.cos(ph)), y = H - 16 * D - clamp(Math.log10(m + 1e-6) * 0.62 + 0.3, 0, 1) * (H - 34 * D); if (x) g.lineTo(x, y); else g.moveTo(x, y); } g.stroke(); } }
 
+// the filter's small screen: the three linked filters as the curve they make together
+const fd = $('fd'), fg = fd.getContext('2d'); let fdKey = '';
+function drawFilter() { const f = viz.sis ? viz.sis[0] : val('sis.freq'), sp = viz.sis ? viz.sis[1] : val('sis.span'), q = val('sis.q'), md = Math.round(val('sis.mode')), mix = val('sis.mix'), key = [f.toFixed(0), sp.toFixed(2), q, md, mix, fd.width].join(); if (key === fdKey) return; fdKey = key;
+  const W = fd.width, H = fd.height, D = W / fd.clientWidth || 1, g = fg, Q = q > 0 ? 0.7 + q * q * 22 : 0.7, k = Math.pow(2, sp * 3), X = hz => (Math.log2(hz / 30) / Math.log2(16000 / 30)) * W;
+  const lp = (x, c) => 1 / Math.sqrt(Math.pow(1 - x * x / (c * c), 2) + Math.pow(x / (c * Q), 2)), bp = (x, c) => (x / (c * Q)) * lp(x, c) * Math.min(Q, 3), hp = (x, c) => (x * x / (c * c)) * lp(x, c);
+  g.clearRect(0, 0, W, H); g.strokeStyle = '#33303c'; g.lineWidth = D; g.beginPath(); for (const hz of [100, 1000, 10000]) { g.moveTo(X(hz), 6 * D); g.lineTo(X(hz), H - 6 * D); } g.stroke();
+  g.fillStyle = 'rgba(216,64,74,.8)'; for (const c of md === 1 ? [f / k, f, f * k] : md === 0 ? [f, f * k] : [f / k, f]) g.fillRect(X(clamp(c, 30, 16000)) - D, H - 9 * D, 2 * D, 5 * D);
+  g.strokeStyle = mix > 0.02 ? '#e9e6ea' : '#5a5664'; g.lineWidth = 1.4 * D; g.beginPath(); for (let x = 0; x <= W; x += 2) { const hz = 30 * Math.pow(16000 / 30, x / W); let m = md === 0 ? lp(hz, f) * lp(hz, f * k) : md === 2 ? hp(hz, f / k) * hp(hz, f) : bp(hz, f / k) + bp(hz, f) + bp(hz, f * k); if (q < 0) m = m * (1 + q) - q; m = 1 - mix + mix * m;
+    const y = H - 12 * D - clamp((20 * Math.log10(m + 1e-5) + 36) / 60, 0, 1) * (H - 20 * D); if (x) g.lineTo(x, y); else g.moveTo(x, y); } g.stroke(); }
+
 // ---------- presets, MIDI, window ----------
-const FAC = (name, o, d) => ({ name, o, d }), FACTORY = [FAC('Sinew', {}),
-  FAC('Knuckle', { tissue: 4, 'snap.r': 0.85, 'snap.y': -0.45, 'marrow.r': 0.15, 'bone.brittle': 0.8, 'bone.rebound': 0.75, 'bone.splinter': 0.6, 'cav.amount': 0.35, 'cav.ring': 0.3, 'sw.on': 0, tendons: 0.45 }),
-  FAC('Marrow Drone', { tissue: 2, 'snap.y': 0.9, 'snap.r': 0.35, 'throb.r': 0.55, 'throb.x': -0.5, 'cav.amount': 0.8, 'cav.ring': 0.75, 'cav.tube': 0.6, 'sw.rate': 0.05, 'sw.depth': 0.8, 'sw.mix': 0.7, coupling: 0.8, drift: 0.45 }),
-  FAC('Blister Pop', { tissue: 5, 'marrow.r': 0.85, 'ves.pressure': 0.85, 'ves.viscous': 0.35, 'ves.pulp': 0.7, 'snap.y': -0.3, 'cav.membrane': 0.6, 'voc.on': 1, 'voc.source': 1, 'voc.mix': 0.45 }),
-  FAC('Glass Rib', { tissue: 1, stiffness: 0.7, 'snap.r': 0.7, 'sw.glass': 0.9, 'sw.colour': 0.75, 'sw.motion': 0.8, 'sw.rate': 0.4, 'cry.on': 1, 'cry.pitch': 12, 'cry.time': 0.38, 'cry.fb': 0.6, 'cry.mix': 0.4, 'cav.tilt': 0.7 }),
-  FAC('Offal Choir', { tissue: 6, 'snap.y': 0.7, 'throb.r': 0.7, 'throb.y': 0.5, 'cav.mode': 1, 'cav.amount': 0.9, 'cav.ring': 0.65, 'cav.spread': 0.9, drift: 0.6, 'comb.on': 1, 'comb.tune': 110, 'comb.fb': 0.7, 'comb.mix': 0.3 }),
-  FAC('Paper Lung', { tissue: 7, 'cav.air': 0.75, 'cav.membrane': 0.8, 'cav.dampen': 0.6, 'snap.r': 0.4, 'snap.y': 0.3, 'throb.x': -0.7, 'throb.r': 0.6, 'sw.rate': 0.08, 'sw.mix': 0.6, tendons: 0.5 }),
-  FAC('Slow Throb', { tissue: 0, 'throb.r': 0.9, 'throb.x': -0.8, 'throb.y': 0.8, 'snap.y': 1, 'snap.x': 0.6, 'cav.amount': 0.7, 'cav.tube': 0.5, 'sw.depth': 0.9, 'sw.rate': 0.03, coupling: 0.7 }),
-  FAC('Rain On Bone', { tissue: 4, 'voc.on': 1, 'voc.source': 0, 'voc.depth': 0.9, 'voc.rate': 0.7, 'voc.mix': 0.7, 'snap.y': 0.6, 'marrow.r': 0.3, 'cry.on': 1, 'cry.pitch': 7, 'cry.time': 0.5, 'cry.crush': 0.55, 'cry.mix': 0.3 }),
-  FAC('Cartilage Bounce', { tissue: 3, 'snap.y': -0.2, 'snap.r': 0.7, 'bone.rebound': 0.85, 'seq.tempo': 112, 'seq.scale': 3, 'seq.root': 43, 'seq.range': 0.5, 'seq.gate': 0.35, 'seq.accent': 0.6, 'bar2.rate': 4, 'bar4.rate': 2, 'bar4.len': 12 }, [[0, 48, 96, 128, 176, 224], [0, 32, 64, 96, 128, 160, 192, 224], [0, 48, 96, 128, 176, 224], [0, 24, 48, 96, 144, 168]]),
-  FAC('Splinter Run', { tissue: 1, 'seq.auto': 1, 'seq.tempo': 132, 'seq.dens': 0.75, 'seq.range': 0.65, 'seq.drift': 0.5, 'seq.memory': 0.6, 'seq.feel': 2, 'seq.ratchet': 0.35, 'seq.gate': 0.3, 'bone.splinter': 0.8, 'snap.r': 0.75, 'cry.on': 1, 'cry.pitch': -12, 'cry.time': 0.23, 'cry.mix': 0.3, 'bar3.rate': 5 }),
-  FAC('Wet Stream', { tissue: 5, 'voc.on': 1, 'voc.source': 2, 'voc.depth': 0.8, 'voc.shift': 0.25, 'voc.mix': 0.8, 'snap.y': 0.8, 'comb.on': 1, 'comb.tune': 330, 'comb.fb': 0.5, 'comb.mix': 0.25, 'ves.pulp': 0.75, 'marrow.r': 0.6 })];
+const FAC = (name, o, d, body) => ({ name, o, d, body }), RB = (...i) => { const m = new Array(24).fill(0); i.forEach(k => { m[k] = 1; }); return { ribs: m }; }, FACTORY = [FAC('Flesh', {}),
+  FAC('Knuckle', { tissue: 4, 'snap.r': 0.05, 'snap.x': 0.6, 'snap.y': -0.3, 'body.r': 0.1, 'body.y': 0.25, fold: 0.35, 'bone.brittle': 0.8, 'bone.rebound': 0.75, 'bone.splinter': 0.6, 'sis.mode': 1, 'sis.freq': 1800, 'sis.q': 0.5, 'sw.on': 0, 'comp.on': 1, 'comp.squish': 0.6 }, null, RB(6, 9, 13)),
+  FAC('Sinew Pluck', { tissue: 1, 'snap.r': 0.42, 'body.r': 0.1, 'body.y': -0.1, 'body.x': 0.3, colour: 0.7, ring: 0.45, 'sis.freq': 2600, 'sis.span': 0.55, 'sis.q': 0.35, 'cav.amount': 0.3 }),
+  FAC('Marrow Drone', { tissue: 2, 'snap.r': 1, 'snap.y': 0.6, 'body.r': 0.5, 'body.y': -0.35, sub: 0.6, 'throb.r': 0.45, 'throb.x': -0.6, 'sis.freq': 700, 'sis.span': 0.7, 'sis.q': 0.3, 'sis.fm': 0.25, 'cav.amount': 0.6, 'cav.ring': 0.7, 'cav.tube': 0.5, 'sw.rate': 0.05, 'sw.depth': 0.8, 'sw.mix': 0.6, drift: 0.45 }),
+  FAC('Throat', { tissue: 0, 'snap.r': 0.8, 'body.r': 0.5, 'body.y': 0.1, 'body.x': -0.3, 'sis.mode': 1, 'sis.freq': 900, 'sis.span': 0.6, 'sis.q': 0.6, 'sis.mix': 0.8, 'throb.r': 0.4, 'throb.y': 0.4, 'cav.mode': 1, 'cav.amount': 0.5, drift: 0.35 }),
+  FAC('Blister Pop', { tissue: 5, 'snap.r': 0.2, 'body.r': 0.5, 'body.y': 0.4, 'ves.pressure': 0.85, 'ves.viscous': 0.35, 'ves.pulp': 0.7, 'cav.membrane': 0.6, 'voc.on': 1, 'voc.source': 1, 'voc.mix': 0.4 }, null, { orgs: [1, 0, 0, 1] }),
+  FAC('Glass Rib', { tissue: 3, 'snap.r': 0.5, 'body.r': 0, 'body.x': 0.85, 'body.y': 0.15, fold: 0.1, colour: 0.8, ring: 0.6, 'sis.mode': 2, 'sis.freq': 500, 'sis.mix': 0.5, 'sw.glass': 0.9, 'sw.colour': 0.75, 'sw.motion': 0.8, 'sw.rate': 0.4, 'cry.on': 1, 'cry.pitch': 12, 'cry.time': 0.38, 'cry.fb': 0.6, 'cry.mix': 0.35 }),
+  FAC('Offal Choir', { tissue: 6, 'snap.r': 0.9, 'snap.y': 0.5, 'body.r': 0.55, 'throb.r': 0.6, 'throb.y': 0.5, 'sis.mode': 1, 'sis.span': 0.8, 'sis.q': 0.45, 'cav.mode': 1, 'cav.amount': 0.8, 'cav.ring': 0.65, drift: 0.6, spread: 0.9, 'comb.on': 1, 'comb.tune': 110, 'comb.fb': 0.7, 'comb.mix': 0.25 }),
+  FAC('Paper Lung', { tissue: 7, 'snap.r': 0.75, 'body.r': 1, 'body.y': -0.2, sub: 0.5, 'cav.air': 0.7, 'cav.membrane': 0.8, 'cav.dampen': 0.5, 'throb.x': -0.7, 'throb.r': 0.5, 'sis.freq': 1100, 'sis.q': -0.5, 'sw.rate': 0.08, 'sw.mix': 0.6 }),
+  FAC('Bone Saw', { tissue: 4, 'snap.r': 0.6, 'body.r': 1, 'body.y': 0.6, fold: 0.7, colour: 0.75, 'sis.freq': 1500, 'sis.q': 0.7, 'sis.fm': 0.5, 'sis.span': 0.3, 'comp.on': 1, 'comp.squish': 0.75, 'comp.rel': 0.3 }),
+  FAC('Rain On Bone', { tissue: 4, 'snap.r': 0.45, 'body.r': 0.2, 'voc.on': 1, 'voc.source': 0, 'voc.depth': 0.9, 'voc.rate': 0.7, 'voc.mix': 0.6, 'cry.on': 1, 'cry.pitch': 7, 'cry.time': 0.5, 'cry.crush': 0.55, 'cry.mix': 0.3 }, null, RB(4, 11)),
+  FAC('Cartilage Bounce', { tissue: 3, 'snap.r': 0.15, 'snap.x': 0.4, 'body.r': 0.3, 'body.y': 0.1, 'bone.rebound': 0.85, 'seq.tempo': 112, 'seq.scale': 3, 'seq.root': 43, 'seq.range': 0.5, 'seq.gate': 0.35, 'seq.accent': 0.6, 'bar2.rate': 4, 'bar4.rate': 2, 'bar4.len': 12, 'comp.on': 1 }, [[0, 48, 96, 128, 176, 224], [0, 32, 64, 96, 128, 160, 192, 224], [0, 48, 96, 128, 176, 224], [0, 24, 48, 96, 144, 168]], RB(8, 15)),
+  FAC('Splinter Run', { tissue: 1, 'snap.r': 0.1, 'body.r': 0.15, 'body.y': 0.3, 'seq.auto': 1, 'seq.tempo': 132, 'seq.dens': 0.75, 'seq.range': 0.65, 'seq.drift': 0.5, 'seq.memory': 0.6, 'seq.feel': 2, 'seq.ratchet': 0.35, 'seq.gate': 0.3, 'bone.splinter': 0.8, 'cry.on': 1, 'cry.pitch': -12, 'cry.time': 0.23, 'cry.mix': 0.3, 'bar3.rate': 5 }, null, RB(2, 7, 12, 17)),
+  FAC('Wet Stream', { tissue: 5, 'snap.r': 0.95, 'body.r': 0.6, 'voc.on': 1, 'voc.source': 2, 'voc.depth': 0.8, 'voc.shift': 0.25, 'voc.mix': 0.7, 'comb.on': 1, 'comb.tune': 330, 'comb.fb': 0.5, 'comb.mix': 0.25, 'ves.pulp': 0.75 }, null, { orgs: [0, 1, 1, 0] })];
 const KEEP = { 'seq.run': 1, 'seq.clock': 1 };
-function snapshot() { const p = {}; PDEF.forEach((d, i) => { if (!KEEP[d[0]]) p[d[0]] = +P[i].toFixed(5); }); return JSON.stringify({ flesh: 1, p, dots, motion }); }
+function snapshot() { const p = {}; PDEF.forEach((d, i) => { if (!KEEP[d[0]]) p[d[0]] = +P[i].toFixed(5); }); return JSON.stringify({ flesh: 2, p, dots, motion, body: model.masks() }); }
 function restore(json) { let o; try { o = typeof json === 'string' ? JSON.parse(json) : json; } catch (e) { return; } if (!o || !o.p) return; PDEF.forEach(d => { if (!KEEP[d[0]]) setP(d[0], o.p[d[0]] === undefined ? d[5] : +o.p[d[0]]); });
   for (let b = 0; b < 4; b++) { dots[b] = Array.isArray(o.dots && o.dots[b]) ? o.dots[b].map(x => x | 0).filter(x => x >= 0 && x < 256).slice(0, 64).sort((p, q) => p - q) : DOTS0()[b]; sendDots(b); }
-  for (let t = 0; t < 5; t++) { const m = o.motion && o.motion[t]; motion[t] = m && m.pts && m.pts.length > 3 ? { len: +m.len, pts: m.pts.slice(0, 512) } : null; sendMotion(t); } post({ type: 'seqNew' }); paintTool(); stale = true; }
-function loadFactory(i) { const f = FACTORY[i], p = {}; PDEF.forEach(d => { p[d[0]] = f.o[d[0]] === undefined ? d[5] : f.o[d[0]]; }); restore({ p, dots: f.d || DOTS0(), motion: [] }); presetName = f.name; namePreset(); }
+  for (let t = 0; t < NTOOL; t++) { const m = o.flesh !== 1 && o.motion && o.motion[t]; motion[t] = m && m.pts && m.pts.length > 3 ? { len: +m.len, pts: m.pts.slice(0, 512) } : null; sendMotion(t); } model.setMasks(o.body); sendBody(true); post({ type: 'seqNew' }); paintTool(); stale = true; }
+function loadFactory(i) { const f = FACTORY[i], p = {}; PDEF.forEach(d => { p[d[0]] = f.o[d[0]] === undefined ? d[5] : f.o[d[0]]; }); restore({ p, dots: f.d || DOTS0(), motion: [], body: f.body }); presetName = f.name; namePreset(); }
 const namePreset = () => { $('pnm').textContent = presetName || '—'; if (NATIVE) post({ type: 'name', name: presetName }); };
 const local = { get(k) { try { return JSON.parse(localStorage.getItem(k) || '{}') || {}; } catch (e) { return {}; } }, put(k, o) { try { localStorage.setItem(k, JSON.stringify(o)); } catch (e) {} } };
 if (!NATIVE) { userPresets = Object.keys(local.get('flesh.presets')).sort(); CC = local.get('flesh.cc'); }
@@ -198,11 +230,11 @@ $('bMenu').addEventListener('click', () => toggleMenu());
 function paintMenu() { if (!menuOpen) return; const ids = Object.keys(CC).sort(), cur = document.activeElement && document.activeElement.id === 'pname' ? document.activeElement.value : null;
   $('menu').innerHTML = '<div class="lab">save this sound</div><div style="display:flex;gap:6px;margin:6px 0 10px"><input id="pname" maxlength="60" placeholder="name" value="' + esc(cur === null ? presetName : cur) + '"><button class="chip sm" id="pSave" style="height:30px">save</button></div>' +
     (userPresets.length ? '<div class="lab">yours</div>' + userPresets.map(n => '<div class="it"><button class="it pl" data-u="' + esc(n) + '" style="border:0">' + esc(n) + '</button><button class="px lab" data-n="' + esc(n) + '" style="margin-left:auto;padding:0 6px" aria-label="delete ' + esc(n) + '">×</button></div>').join('') : '') +
-    '<div class="lab" style="margin-top:10px">factory</div>' + FACTORY.map((f, i) => '<button class="it" data-f="' + i + '">' + f.name + '<span>' + TISSUES[f.o.tissue === undefined ? 1 : f.o.tissue][0] + '</span></button>').join('') +
+    '<div class="lab" style="margin-top:10px">factory</div>' + FACTORY.map((f, i) => '<button class="it" data-f="' + i + '">' + f.name + '<span>' + TISSUES[f.o.tissue === undefined ? PDEF[PIDX.tissue][5] : f.o.tissue][0] + '</span></button>').join('') +
     (NATIVE ? '<button class="chip sm" id="pFolder" style="margin-top:10px;width:100%">show the preset folder</button><div class="lab" style="margin-top:12px">window</div><div class="seg" style="margin-top:6px">' + [0.75, 1, 1.25, 1.5, 2].map(v => '<button data-v="' + v + '" aria-pressed="' + (Math.abs(SCALE - v) < 0.01) + '">' + Math.round(v * 100) + '</button>').join('') + '</div>' : '') +
     '<div class="lab" style="margin-top:12px">midi controls</div>' + (NATIVE || midi ? '<button class="chip sm" id="mLearn" aria-pressed="' + !!learnOn + '" style="margin-top:6px;width:100%;height:30px">' + (learnOn === 1 ? 'move something on screen…' : learnOn === 2 ? 'move a MIDI control…' : 'learn a control') + '</button>' : '<button class="chip sm" id="mOn" style="margin-top:6px;width:100%;height:30px">turn MIDI on</button>') +
     '<div style="font:500 10.5px Inter Tight;color:var(--hot);min-height:14px;margin:6px 0">' + esc(learnMsg) + '</div>' + ids.map(id => '<div class="it" style="font-size:14px">' + esc(id) + '<span>cc ' + CC[id] + '</span><button class="px lab" data-id="' + esc(id) + '" style="padding:0 6px" aria-label="forget">×</button></div>').join('') + (ids.length ? '<button class="chip sm" id="mForget" style="margin-top:8px;width:100%">forget all controls</button>' : '') +
-    '<div style="font:500 10px Inter Tight;color:var(--dim);margin-top:10px;line-height:1.5">Z and X slide the keys an octave. 1 to 5 pick a tool. Space runs the sequence. Shift is fine control; double-click returns a control to where it started.' + (VERSION ? '<br>flesh ' + esc(VERSION) : '') + '</div>'; }
+    '<div style="font:500 10px Inter Tight;color:var(--dim);margin-top:10px;line-height:1.5">Z and X slide the keys an octave. 1 to 4 pick a tool. Space runs the sequence. Shift is fine control; double-click returns a control to where it started.' + (VERSION ? '<br>flesh ' + esc(VERSION) : '') + '</div>'; }
 $('menu').addEventListener('keydown', e => { if (e.target.id === 'pname' && e.key === 'Enter') presetSave(e.target.value); e.stopPropagation(); });
 $('menu').addEventListener('click', e => { const t = e.target.closest('button'); if (!t) return;
   if (t.id === 'pSave') presetSave($('pname').value); else if (t.dataset.f !== undefined) { loadFactory(+t.dataset.f); paintMenu(); } else if (t.dataset.u !== undefined) presetLoad(t.dataset.u);
@@ -215,7 +247,7 @@ $('menu').addEventListener('click', e => { const t = e.target.closest('button');
 // ---------- what the plugin tells the page ----------
 window.fleshHost = d => {
   if (d.type === 'state') { for (const id in d.params) { const i = PIDX[id]; if (i !== undefined) P[i] = d.params[id]; } if (Array.isArray(d.dots)) for (let b = 0; b < 4; b++) dots[b] = Array.isArray(d.dots[b]) ? d.dots[b].slice(0, 64) : [];
-    for (let t = 0; t < 5; t++) { const m = d.motion && d.motion[t]; motion[t] = m && m.pts && m.pts.length > 3 ? m : null; } CC = d.cc || {}; VERSION = d.version || ''; SCALE = d.scale || 1; presetName = d.name || ''; $('pnm').textContent = presetName || '—'; dirty.clear(); synced = true; stale = true; paintTool(); paintMenu(); }
+    for (let t = 0; t < NTOOL; t++) { const m = d.motion && d.motion[t]; motion[t] = m && m.pts && m.pts.length > 3 ? m : null; } model.setMasks(d.body); sendBody(true); CC = d.cc || {}; VERSION = d.version || ''; SCALE = d.scale || 1; presetName = d.name || ''; $('pnm').textContent = presetName || '—'; dirty.clear(); synced = true; stale = true; paintTool(); paintMenu(); }
   else if (d.type === 'params') { for (const id in d.v) { const i = PIDX[id]; if (i !== undefined && !(down && id.slice(0, id.indexOf('.')) === TOOLS[tool])) { P[i] = d.v[id]; dirty.delete(id); } } stale = true; }
   else if (d.type === 'cc') { CC = d.cc || {}; if (d.learned) { learnOn = 0; learnId = ''; learnMsg = 'cc ' + CC[d.learned] + ' now moves ' + d.learned; } stale = true; paintMenu(); }
   else if (d.type === 'presets') { userPresets = d.names || []; paintMenu(); }
@@ -224,7 +256,7 @@ window.fleshHost = d => {
 // ---------- audio ----------
 const onEngine = e => { const d = e.data; if (d.type !== 'viz') return; if (d.ph === undefined) { d.ph = viz.ph; d.on = viz.on; } viz = d; got = true; };
 async function srcOf(id, file) { const el = document.getElementById(id); return el ? el.textContent : await (await fetch(file)).text(); }
-function everything() { node.port.postMessage({ type: 'all', p: Array.from(P) }); dirty.clear(); for (let b = 0; b < 4; b++) sendDots(b); for (let t = 0; t < 5; t++) if (motion[t]) sendMotion(t); }
+function everything() { node.port.postMessage({ type: 'all', p: Array.from(P) }); dirty.clear(); for (let b = 0; b < 4; b++) sendDots(b); for (let t = 0; t < NTOOL; t++) if (motion[t]) sendMotion(t); sendBody(true); }
 async function wake() { if (NATIVE) { node = window.fleshNative.node; node.port.onmessage = onEngine; $('wake').classList.add('off'); node.port.postMessage({ type: 'ready' }); return; }
   if (window.fleshEngine) { node = window.fleshEngine.node; node.port.onmessage = onEngine; everything(); $('wake').classList.add('off'); return; }   // the page's own engine run from outside it (the demo film)
   $('bWake').textContent = 'starting…';
@@ -245,17 +277,17 @@ $('bWake').addEventListener('click', wake);
 
 // ---------- size, and the frame ----------
 function sizeAll() { const st = $('stage'), k = Math.min(window.innerWidth / 1280, window.innerHeight / 830); st.style.transform = 'scale(' + k + ')'; st.style.left = Math.max(0, (window.innerWidth - 1280 * k) / 2) + 'px'; st.style.top = Math.max(0, (window.innerHeight - 830 * k) / 2) + 'px';
-  const d = Math.min(2.5, (window.devicePixelRatio || 1) * Math.max(1, k)); window.FLESH_SCALE = Math.max(1, k); if (page === 0) model.resize(); if (page === 1) { sD = d; sW = sc.width = Math.max(2, Math.round(chart.clientWidth * d)); sH = sc.height = Math.max(2, Math.round(chart.clientHeight * d)); }
+  const d = Math.min(2.5, (window.devicePixelRatio || 1) * Math.max(1, k)); window.FLESH_SCALE = Math.max(1, k); if (page === 0) { model.resize(); fd.width = Math.max(2, Math.round(fd.clientWidth * d)); fd.height = Math.max(2, Math.round(fd.clientHeight * d)); fdKey = ''; } if (page === 1) { sD = d; sW = sc.width = Math.max(2, Math.round(chart.clientWidth * d)); sH = sc.height = Math.max(2, Math.round(chart.clientHeight * d)); }
   if (page === 2) { sD = d; fxC.forEach(c => { c.width = Math.max(2, Math.round(c.clientWidth * d)); c.height = Math.max(2, Math.round(c.clientHeight * d)); }); } }
 window.addEventListener('resize', sizeAll);
 let tPrev = performance.now(), lastTxt = {}; const txt = (id, s) => { if (lastTxt[id] !== s) { lastTxt[id] = s; $(id).textContent = s; } };
 function frame() { const now = performance.now(), dt = Math.min(0.1, (now - tPrev) / 1000); tPrev = now; recoil(dt); flush(); if (stale) { stale = false; for (const p of PAINT) p(); }
   txt('rVoices', String(viz.act | 0)); txt('rOut', viz.rms > 1e-4 ? (20 * Math.log10(viz.rms)).toFixed(1).replace('-', '−') : '−∞');
-  if (page === 0) { const s = model.state, ty = got ? viz.ty : [val('tug.y'), val('pinch.y'), val('twist.y'), val('split.y'), val('crush.y')], tx = got ? viz.tx : [val('tug.x'), val('pinch.x'), val('twist.x'), val('split.x'), val('crush.x')];
-    s.T = got ? viz.T : ty[0]; s.th = viz.th || 0; s.stress = viz.stress || 0; s.rms = Math.min(0.25, viz.rms || 0); s.pv = viz.pv || 0; s.tool = tool; s.tx = tx; s.ty = ty; s.down = down ? 1 : 0; if (down) { s.hx = hx; s.hy = hy; } else { s.hx = tx[tool]; s.hy = ty[tool]; }
-    if (viz.snaps !== lastSnaps) { if (viz.snaps > lastSnaps) model.crack(clamp(viz.snapF === undefined ? 0.6 : viz.snapF, 0, 1)); lastSnaps = viz.snaps; } if (viz.pops !== lastPops) { if (viz.pops > lastPops) model.pop(); lastPops = viz.pops; }
-    model.draw(now / 1000); txt('rVal', String(Math.round((s.hy + 1) * 50))); txt('rStress', String(Math.round((viz.stress || 0) * 100))); }
-  else if (page === 1) { drawChart(); txt('rBar', String(((viz.run ? viz.sb : selBar) | 0) + 1)); txt('rDots', String(dots[selBar].length)); } else drawFx(dt);
+  if (page === 0) { const s = model.state, ty = TOOLS.map((t, i) => got && motion[i] && !(down && tool === i) ? viz.ty[i] : val(t + '.y')), tx = TOOLS.map((t, i) => got && motion[i] && !(down && tool === i) ? viz.tx[i] : val(t + '.x'));
+    s.T = got ? viz.T : ty[0]; s.th = viz.th || 0; s.stress = viz.stress || 0; s.rms = Math.min(0.25, viz.rms || 0); s.gv = viz.gv || 0; s.vn = viz.vn || []; s.va = viz.va || []; s.tool = tool; s.tx = tx; s.ty = ty; s.down = down ? 1 : 0; s.over = over ? 1 : 0; s.hx = hx; s.hy = hy;
+    if (viz.fires !== lastFires) { if (viz.fires > lastFires) model.fire(); lastFires = viz.fires; } if (viz.pops !== lastPops) { if (viz.pops > lastPops) model.pop(); lastPops = viz.pops; }
+    model.draw(now / 1000); drawFilter(); txt('rVal', String(Math.round((ty[tool] + 1) * 50))); txt('rStress', String(Math.round((viz.stress || 0) * 100))); }
+  else if (page === 1) { drawChart(); txt('rBar', String(((viz.run ? viz.sb : selBar) | 0) + 1)); txt('rDots', String(dots[selBar].length)); } else { drawFx(dt); txt('rGr', val('comp.on') >= 0.5 && viz.gr > 0.05 ? '−' + viz.gr.toFixed(1) + ' dB' : ''); }
   requestAnimationFrame(frame); }
 buildKeys(); paintTool(); namePreset(); showPage(0); if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { stale = true; }); frame();
 window.fleshPage = { showPage, setP, restore, snapshot, loadFactory, pickTool, noteOn, noteOff, get P() { return P; }, get viz() { return viz; }, model };
