@@ -11,7 +11,7 @@
   const C = typeof module !== 'undefined' ? require('./core.js') : root.FleshCore;
   const O1 = typeof module !== 'undefined' ? require('./old_engine.js') : root.FleshEngine1, C1 = typeof module !== 'undefined' ? require('./old_core.js') : root.FleshCore1, K1 = C1.K, OBN = 4096;
   const K = C.K, TIS = C.TISSUES, RATIOS = C.RATIOS, SCALES = C.SCALES, FEEL = C.FEEL, RATES = C.RATES;
-  const TAU = 6.283185307179586, NV = 8, CT = 32, NB = 48, NQ = 12, NC = 10, NT = 4, NR = 24, NO = 4, NA = 6, NH = 12, CB = 262144, CM = CB - 1, QN = 48, MP = 512;
+  const TAU = 6.283185307179586, NV = 8, CT = 32, NB = 48, NQ = 12, NC = 10, NT = 4, NR = 24, NO = 4, NA = 6, NH = 12, CB = 262144, CM = CB - 1, QN = 48, MP = 1024, MATN = NB + 32, VOG = 0.13;
   const HARM = [1, 2, 3, 4, 5, 6, 8, 9, 10, 12, 15, 16], ODIV = [2, 4, 3, 8], IV = [-12, -5, 0, 7, 12];
   const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
   const tanh = x => { if (x > 4) return 1; if (x < -4) return -1; const e = Math.exp(2 * x); return (e - 1) / (e + 1); };
@@ -43,7 +43,12 @@
       this.pz = [new Float64Array(12), new Float64Array(12)]; this.pfb = [0, 0]; this.pfl = [0, 0]; this.pph = 0; this.prn = 0; this.prt = 0; this.prc = 0; this.ping = 0; this.pa = [0, 0];
       // wet
       this.vb = []; for (let i = 0; i < NB; i++) this.vb.push(new Svf()); this.ve = new Float64Array(NB); this.vg = new Float64Array(NB); this.vd = new Float64Array(NB); this.vph = new Float64Array(NB); for (let i = 0; i < NB; i++) this.vph[i] = this.rng.next() * TAU;
-      this.bub = new Float64Array(12); this.vsh = 99; this.vt = 0;
+      this.va = new Float64Array(NB); this.vt = 0; this.ci = 0; this.vm = 0; this.vlev = 0; this.vx = 0; this.vn = 1; this.vo = VOG; this.vpl = 0; this.vpr = 0; this.vbl = 1; this.vbr = 1; for (let b = 0; b < NB; b++) this.vb[b].set(90 * Math.pow(100, b / (NB - 1)), 7, sr);
+      // three materials, each the spectrum of a struck body: bone (a bar's few broad modes, dull above), gut (a throat's formants), glass (many thin ringing modes, no bottom)
+      this.mat = [0, 1, 2].map(() => new Float64Array(MATN)); { const MF = [[240, 662, 1296, 2143], [700, 1220, 2600, 3400], [520, 827, 1113, 1378, 1643, 1898, 2158, 2740, 3328, 4212, 5356, 7020]], MA = [[1, 0.8, 0.55, 0.35], [1, 0.7, 0.45, 0.2], [0.7, 0.8, 0.9, 1, 0.9, 1, 0.8, 0.9, 0.7, 0.8, 0.6, 0.6]], MS = [0.24, 0.14, 0.085], MFL = [0.05, 0.04, 0.03];
+        for (let k = 0; k < 3; k++) { let sq = 0; for (let i = 0; i < MATN; i++) { const f = 90 * Math.pow(100, (i - 16) / (NB - 1)); let g = MFL[k]; for (let j = 0; j < MF[k].length; j++) { const d = Math.log(f / MF[k][j]) / 0.6931471805599453 / MS[k]; g += MA[k][j] * Math.exp(-0.5 * d * d); }
+            g *= k === 0 ? 1 / (1 + (f / 2500) * (f / 2500)) : k === 1 ? 1 / (1 + (f / 4500) * (f / 4500)) : f / (f + 300); this.mat[k][i] = g; if (i >= 16 && i < 16 + NB) sq += g * g; }
+          const nm = 1 / Math.sqrt(sq / NB); for (let i = 0; i < MATN; i++) this.mat[k][i] *= nm; } }
       // crystal, skin, squish
       this.cb = [new Float64Array(CB), new Float64Array(CB)]; this.cw = 0; this.cph = 0; this.cbp = [new Svf(), new Svf()]; this.ch = [0, 0]; this.chc = 0; this.cll = [0, 0]; this.cwob = 0; this.kb = [new Float64Array(4096), new Float64Array(4096)]; this.kw = 0; this.kl = [0, 0];
       this.qe = 0; this.qg = 0; this.qs = 0; this.gr = 0;
@@ -69,7 +74,7 @@
     hush() { this.panic(); this.flush(); }
     flush() { this.old.flush(); for (let i = 0; i < 6; i++) { this.fm[i].a = 0; this.fm[i].b = 0; this.sf[i].a = 0; this.sf[i].b = 0; } for (let i = 0; i < 4; i++) this.apb[i].fill(0);
       for (let c = 0; c < 2; c++) { this.tb[c].fill(0); this.tl[c] = 0; this.fl[c] = 0; this.fs[c] = 0; this.pz[c].fill(0); this.pfb[c] = 0; this.pfl[c] = 0; this.cb[c].fill(0); this.cbp[c].a = 0; this.cbp[c].b = 0; this.ch[c] = 0; this.cll[c] = 0; this.kb[c].fill(0); this.kl[c] = 0; this.sc1[c] = 0; }
-      for (let b = 0; b < NB; b++) { this.vb[b].a = 0; this.vb[b].b = 0; } for (let i = 0; i < NC; i++) { const c = this.cl[i]; c.live = 0; for (let k = 0; k < 3; k++) { c.r1[k] = 0; c.r2[k] = 0; } } for (let i = 0; i < NA; i++) this.art[i].on = 0; this.na = 0; this.s1.fill(0); this.s2.fill(0); this.spk.fill(0); this.sen = 0; this.oe.fill(0); this.oa = 0; this.qe = 0; this.qg = 0; this.qs = 0; this.rms = 0; }
+      for (let b = 0; b < NB; b++) { this.vb[b].a = 0; this.vb[b].b = 0; this.va[b] = 0; this.ve[b] = 0; } this.vm = 0; this.vlev = 0; for (let i = 0; i < NC; i++) { const c = this.cl[i]; c.live = 0; for (let k = 0; k < 3; k++) { c.r1[k] = 0; c.r2[k] = 0; } } for (let i = 0; i < NA; i++) this.art[i].on = 0; this.na = 0; this.s1.fill(0); this.s2.fill(0); this.spk.fill(0); this.sen = 0; this.oe.fill(0); this.oa = 0; this.qe = 0; this.qg = 0; this.qs = 0; this.rms = 0; }
 
     // a rib breaks: one impact made of a quick run of impulses, the gaps closing as it rebounds, too fast to hear as a rhythm, each
     // setting three splinters ringing. It sounds once, when the rib is broken, and never again.
@@ -101,7 +106,9 @@
 
     // ---- what the page and the host hand over
     setDots(bar, cells) { const b = clamp(bar | 0, 0, 3), a = []; for (const c of cells) { const x = c | 0; if (x >= 0 && x < 256 && a.indexOf(x) < 0) a.push(x); } a.sort((p, q) => p - q); const n = Math.min(64, a.length); for (let i = 0; i < n; i++) this.dots[b][i] = a[i]; this.dn[b] = n; }
-    setMotion(tool, len, pts) { const t = clamp(tool | 0, 0, NT - 1), n = Math.min(MP, Math.floor(pts.length / 3)); for (let i = 0; i < n * 3; i++) this.mpts[t][i] = pts[i]; this.mn[t] = n; this.mlen[t] = len; this.mt[t] = 0; this.mon[t] = n > 1 && len > 0.05 ? 1 : 0; }
+    setMotion(tool, len, pts) { const t = clamp(tool | 0, 0, NT - 1), n = Math.min(MP, Math.floor(pts.length / 3)); for (let i = 0; i < n * 3; i++) this.mpts[t][i] = pts[i]; this.mn[t] = n; this.mlen[t] = len; this.mt[t] = 0; this.mon[t] = n > 1 && len > 0.05 ? 1 : 0; if (t === 3) this.ci = 0; }
+    // what the blade did, played back: a pull on a broken rib's handle (across, then down) or an organ opened
+    cutEv(c, v) { c = Math.floor(c * 64); if (c < 0) return; if (c < NR) { if (this.ribs[c]) this.rbx[c] = clamp(v, -1, 1); } else if (c < 2 * NR) { if (this.ribs[c - NR]) this.rby[c - NR] = clamp(v, -1, 1); } else if (c < 2 * NR + NO) this.slice(c - 2 * NR); }
     setHold(tool, on) { this.mh[clamp(tool | 0, 0, NT - 1)] = on ? 1 : 0; }
     setHost(bpm, playing) { if (playing && !this.hostOn) this.seqReset(); this.hostBpm = bpm; this.hostOn = playing ? 1 : 0; }
     seqReset() { this.sb = 0; this.sc = 0; this.sp = 0; this.qc = 0; if (this.snote >= 0) { this.noteOff(this.snote); this.snote = -1; } }
@@ -135,7 +142,10 @@
 
     // ---- the slow part: once every 32 samples
     control(p) { const sr = this.sr, dt = CT / sr, e = this.e, T = TIS[clamp(Math.round(p[K.tissue]), 0, 7)];
-      for (let t = 0; t < NT; t++) { let x = p[K.pull_x + t * 2], y = p[K.pull_x + t * 2 + 1]; if (this.mon[t] && !this.mh[t]) { this.mt[t] += dt; if (this.mt[t] >= this.mlen[t]) this.mt[t] -= this.mlen[t]; const m = this.mpts[t], n = this.mn[t]; let i = 0; while (i < n - 1 && m[(i + 1) * 3] <= this.mt[t]) i++; const j = Math.min(n - 1, i + 1), t0 = m[i * 3], t1 = m[j * 3], f = t1 > t0 ? clamp((this.mt[t] - t0) / (t1 - t0), 0, 1) : 0; x = m[i * 3 + 1] + (m[j * 3 + 1] - m[i * 3 + 1]) * f; y = m[i * 3 + 2] + (m[j * 3 + 2] - m[i * 3 + 2]) * f; }
+      for (let t = 0; t < NT; t++) { let x = p[K.pull_x + t * 2], y = p[K.pull_x + t * 2 + 1];
+        if (t === 3) { if (this.mon[3] && !this.mh[3]) { const m = this.mpts[3], n = this.mn[3]; let wrap = 0; this.mt[3] += dt; if (this.mt[3] >= this.mlen[3]) { this.mt[3] -= this.mlen[3]; wrap = 1; }
+            for (let ps = wrap ? 0 : 1; ps < 2; ps++) { const lim = ps ? this.mt[3] : 1e9; while (this.ci < n && m[this.ci * 3] <= lim) { this.cutEv(m[this.ci * 3 + 1], m[this.ci * 3 + 2]); this.ci++; } if (!ps) this.ci = 0; } } }
+        else if (this.mon[t] && !this.mh[t]) { this.mt[t] += dt; if (this.mt[t] >= this.mlen[t]) this.mt[t] -= this.mlen[t]; const m = this.mpts[t], n = this.mn[t]; let i = 0; while (i < n - 1 && m[(i + 1) * 3] <= this.mt[t]) i++; const j = Math.min(n - 1, i + 1), t0 = m[i * 3], t1 = m[j * 3], f = t1 > t0 ? clamp((this.mt[t] - t0) / (t1 - t0), 0, 1) : 0; x = m[i * 3 + 1] + (m[j * 3 + 1] - m[i * 3 + 1]) * f; y = m[i * 3 + 2] + (m[j * 3 + 2] - m[i * 3 + 2]) * f; }
         this.tx[t] += (x - this.tx[t]) * 0.2; this.ty[t] += (y - this.ty[t]) * 0.2; }
       this.thp += 0.05 * Math.pow(2, (p[K.throb_x] + 1) * 4) * dt; this.thp -= Math.floor(this.thp); this.th = Math.sin(TAU * this.thp) * p[K.throb_r];
       // survey: each tool's two axes, split the way one macro control is split into many: the sides of it, its crease, the greater and the lesser
@@ -190,15 +200,15 @@
       const cen = 80 * Math.pow(30, p[K.sw_colour]), dep = p[K.sw_depth] * 3;
       for (let c = 0; c < 2; c++) { const m = w0 * Math.sin(TAU * (this.pph + c * 0.25 * e[6])) + w1 * this.prn * (c ? 0.8 : 1) + w2 * (this.ping * 2 - 0.6), f = clamp(cen * Math.pow(2, dep * m * 0.5), 20, sr * 0.3), tn = Math.tan(Math.PI * f / sr); this.pa[c] = (tn - 1) / (tn + 1); }
       e[19] = p[K.sw_on] >= 0.5 ? p[K.sw_mix] : 0; e[20] = 0.72 * p[K.sw_glass]; e[21] = 1 - Math.exp(-TAU * 3000 / sr);
-      // wet: 48 bands opened by water that is made up here (rain, bubbles, a stream), not listened to
-      e[22] = p[K.voc_on] >= 0.5 ? p[K.voc_mix] : 0; if (e[22] > 0) { const sh = p[K.voc_shift]; if (Math.abs(sh - this.vsh) > 0.002) { this.vsh = sh; for (let b = 0; b < NB; b++) this.vb[b].set(90 * Math.pow(100, b / (NB - 1)) * Math.pow(2, sh * 0.5), 7, sr); }
-        const src = p[K.voc_source], wr = clamp(1 - src, 0, 1), wb = clamp(1 - Math.abs(src - 1), 0, 1), ws = clamp(src - 1, 0, 1), vr = 0.25 * Math.pow(16, p[K.voc_rate]), dep2 = p[K.voc_depth]; this.vt += dt * vr;
-        const dk = Math.exp(-dt / (0.012 + 0.05 * (1 - p[K.voc_rate]))); for (let b = 0; b < NB; b++) this.ve[b] *= dk;
-        if (wr > 0 && this.rng.next() < dt * 60 * vr) { const b = Math.floor(NB * (1 - Math.pow(this.rng.next(), 1.6))); this.ve[clamp(b, 0, NB - 1)] = 1; if (b > 0) this.ve[b - 1] = Math.max(this.ve[b - 1], 0.5); if (b < NB - 1) this.ve[b + 1] = Math.max(this.ve[b + 1], 0.5); }
-        for (let k = 0; k < 4; k++) { const o = k * 3; if (this.bub[o + 2] <= 0) { if (wb > 0 && this.rng.next() < dt * 9 * vr) { this.bub[o] = this.rng.next() * NB * 0.7; const nu = 8 + 30 * this.rng.next(), de = 0.04 + 0.11 * this.rng.next(); this.bub[o + 1] = nu / de; this.bub[o + 2] = 1; } } else { this.bub[o] += this.bub[o + 1] * dt; this.bub[o + 2] -= dt * 7; if (this.bub[o] >= NB) this.bub[o + 2] = 0; } }
-        for (let b = 0; b < NB; b++) { let bu = 0; for (let k = 0; k < 4; k++) { const o = k * 3; if (this.bub[o + 2] > 0) { const d = b - this.bub[o]; bu += Math.exp(-d * d * 0.35) * this.bub[o + 2]; } }
-          this.vph[b] += dt * vr * TAU * (0.35 + 0.9 * ((b * 0.6180339) % 1)); const st = Math.pow(0.5 + 0.5 * Math.sin(this.vph[b]), 3) * 0.7 + Math.pow(0.5 + 0.5 * Math.sin(TAU * (b * 0.11 - this.vt * 0.7)), 2) * 0.6;
-          const env = clamp(wr * this.ve[b] + wb * Math.min(1, bu) + ws * st, 0, 1.5), tg = (1 - dep2) + dep2 * env * 2.2; this.vd[b] = (tg - this.vg[b]) / CT; } }
+      // material: the tone is split into 48 bands, each band is levelled so the tone's own colour is taken off it, and a material's
+      // spectrum is put on in its place. Nothing is added: with no tone there is nothing to hear.
+      e[22] = p[K.voc_on] >= 0.5 ? p[K.voc_mix] : 0; if (e[22] > 0) { const src = p[K.voc_source], w0 = clamp(1 - src, 0, 1), w1 = clamp(1 - Math.abs(src - 1), 0, 1), w2 = clamp(src - 1, 0, 1), dep2 = p[K.voc_depth], sh = p[K.voc_shift] * 12, mo = Math.min(1, p[K.voc_rate] * 4) * 1.6;
+        this.vt += dt * 0.05 * Math.pow(40, p[K.voc_rate]); const ka = 1 - Math.exp(-dt / 0.008), kr = 1 - Math.exp(-dt / 0.04), kg = (1 - Math.exp(-dt / 0.012)) / CT; let P = 0; { const m2 = this.vm / CT; this.vm = 0; this.vlev += (m2 - this.vlev) * (m2 > this.vlev ? ka : kr); this.vx = 0.5 * dep2; this.vo = VOG / (1 + 1.55 * this.vx); this.vn = 1 / (1.4 * Math.sqrt(this.vlev) + 1e-4);
+          const ps = this.vpl + this.vpr; if (ps > 1e-9) { this.vbl += (Math.sqrt(2 * this.vpl / ps) - this.vbl) * kr; this.vbr += (Math.sqrt(2 * this.vpr / ps) - this.vbr) * kr; } this.vpl = 0; this.vpr = 0; }
+        for (let b = 0; b < NB; b++) { const a2 = this.va[b] / CT; this.va[b] = 0; this.ve[b] += (a2 - this.ve[b]) * (a2 > this.ve[b] ? ka : kr); P += this.ve[b]; } const lev = Math.sqrt(P / NB);
+        for (let b = 0; b < NB; b++) { const q = clamp(b - sh + mo * (Math.sin(TAU * this.vt * 0.13 + b * 0.21) + 0.55 * Math.sin(TAU * this.vt * 0.31 - b * 0.47)) + 16, 0, MATN - 1.001), i0 = Math.floor(q), f = q - i0;
+          const M = w0 * (this.mat[0][i0] + (this.mat[0][i0 + 1] - this.mat[0][i0]) * f) + w1 * (this.mat[1][i0] + (this.mat[1][i0 + 1] - this.mat[1][i0]) * f) + w2 * (this.mat[2][i0] + (this.mat[2][i0 + 1] - this.mat[2][i0]) * f);
+          const rr = Math.max(1e-9, lev / (Math.sqrt(this.ve[b]) + 0.03 * lev + 1e-6)), tg = Math.exp(dep2 * (0.8 * Math.log(rr) + Math.log(M))); this.vd[b] = (tg - this.vg[b]) * kg; } }
       // crystal, skin, squish
       e[23] = p[K.cry_on] >= 0.5 ? p[K.cry_mix] : 0; const ctm = Math.min(p[K.cry_time], (CB - 16384) / sr - 0.1); e[24] = ctm * sr; e[25] = Math.pow(2, Math.round(p[K.cry_pitch]) / 12); e[26] = p[K.cry_fb]; e[27] = 1 + Math.floor(p[K.cry_crush] * p[K.cry_crush] * 23); e[28] = 1 - Math.exp(-TAU * (6000 / (1 + ctm * 4)) / sr); e[29] = 0.0004 * ctm;
       const cf = 200 * Math.pow(25, p[K.cry_band]); this.cbp[0].set(cf, 1.2, sr); this.cbp[1].set(cf, 1.2, sr); this.cwob += dt * 0.7; e[30] = 1 + 0.0015 * Math.sin(TAU * this.cwob) * (0.3 + ctm);
@@ -260,7 +270,7 @@
         // swell
         if (e[19] > 0.001) { for (let c = 0; c < 2; c++) { const z = this.pz[c], a = this.pa[c]; let x = (c ? r : l) + this.pfb[c] * e[20]; for (let k = 0; k < 12; k++) { const y = a * x + z[k]; z[k] = x - a * y; x = y; } this.pfl[c] += e[21] * (x - this.pfl[c]); this.pfb[c] = tanh(this.pfl[c]); const dry = c ? r : l, o = dry + e[19] * 0.5 * (x - dry); if (c) r = o; else l = o; } }
         // wet
-        if (e[22] > 0.001) { const m = (l + r) * 0.5; let wl = 0, wr = 0; for (let b = 0; b < NB; b++) { this.vg[b] += this.vd[b]; const y = this.vb[b].run(m) * this.vg[b]; if (b & 1) { wl += y * 0.35; wr += y; } else { wl += y; wr += y * 0.35; } } l = l * (1 - e[22] * 0.6) + wl * 0.11 * e[22]; r = r * (1 - e[22] * 0.6) + wr * 0.11 * e[22]; }
+        if (e[22] > 0.001) { const m0 = (l + r) * 0.5; this.vm += m0 * m0; this.vpl += l * l; this.vpr += r * r; const m = m0 + this.vx * tanh(2.5 * m0 * this.vn) / this.vn; let wl = 0, wr = 0; for (let b = 0; b < NB; b++) { this.vg[b] += this.vd[b]; const y0 = this.vb[b].run(m); this.va[b] += y0 * y0; const y = y0 * this.vg[b]; if (b & 1) { wl += y * 0.35; wr += y; } else { wl += y; wr += y * 0.35; } } l = l * (1 - e[22]) + wl * this.vo * this.vbl * e[22]; r = r * (1 - e[22]) + wr * this.vo * this.vbr * e[22]; }
         // crystal
         if (e[23] > 0.001) { this.cph += (1 - e[25] * e[30]) / (0.08 * sr); this.cph -= Math.floor(this.cph); const p1 = this.cph, p2 = p1 < 0.5 ? p1 + 0.5 : p1 - 0.5, w1 = Math.sin(Math.PI * p1), w2 = Math.sin(Math.PI * p2), G = 0.08 * sr; if (++this.chc >= e[27]) this.chc = 0;
           for (let c = 0; c < 2; c++) { const b = this.cb[c], r1 = this.cw - (e[24] + G * p1) + CB, r2 = this.cw - (e[24] + G * p2) + CB, i1 = Math.floor(r1), i2 = Math.floor(r2), f1 = r1 - i1, f2 = r2 - i2; let y = (b[i1 & CM] + (b[(i1 + 1) & CM] - b[i1 & CM]) * f1) * w1 * w1 + (b[i2 & CM] + (b[(i2 + 1) & CM] - b[i2 & CM]) * f2) * w2 * w2;

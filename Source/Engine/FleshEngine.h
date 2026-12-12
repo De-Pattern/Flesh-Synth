@@ -20,7 +20,7 @@
 namespace flesh {
 constexpr double TAU = 6.283185307179586;
 constexpr double PI = 3.141592653589793;
-enum { NV = 8, CT = 32, NB = 48, NQ = 12, NC = 10, NT = 4, NR = 24, NO = 4, NA = 6, NH = 12, OBN = 4096, CB = 262144, CM = CB - 1, QN = 48, MP = 512 };
+enum { NV = 8, CT = 32, NB = 48, NQ = 12, NC = 10, NT = 4, NR = 24, NO = 4, NA = 6, NH = 12, OBN = 4096, CB = 262144, CM = CB - 1, QN = 48, MP = 1024, MATN = NB + 32 };
 static const double HARM[12] = { 1, 2, 3, 4, 5, 6, 8, 9, 10, 12, 15, 16 };
 static const int ODIV[4] = { 2, 4, 3, 8 };
 static const int IV[5] = { -12, -5, 0, 7, 12 };
@@ -54,7 +54,12 @@ public:
         for (auto& f : sf) { f = Svf(); } std::memset(sg, 0, sizeof(sg)); sc1[0] = sc1[1] = 0;
         for (auto& f : fm) { f = Svf(); } for (auto& b : apb) { b.assign(1024, 0.0); } api = 0; for (auto& b : tb) { b.assign(2048, 0.0); } tl[0] = tl[1] = fl[0] = fl[1] = fs[0] = fs[1] = 0;
         std::memset(pz, 0, sizeof(pz)); pfb[0] = pfb[1] = pfl[0] = pfl[1] = 0; pph = prn = prt = prc = ping = 0; pa[0] = pa[1] = 0;
-        for (int i = 0; i < NB; ++i) { vb[i] = Svf(); ve[i] = vg[i] = vd[i] = 0; } for (int i = 0; i < NB; ++i) { vph[i] = rng.next() * TAU; } std::memset(bub, 0, sizeof(bub)); vsh = 99; vt = 0;
+        for (int i = 0; i < NB; ++i) { vb[i] = Svf(); ve[i] = vg[i] = vd[i] = 0; } for (int i = 0; i < NB; ++i) { vph[i] = rng.next() * TAU; } vt = 0; ci = 0; vm = 0; vlev = 0; vx = 0; vn = 1; vo = 0.13; vpl = vpr = 0; vbl = vbr = 1; for (int b = 0; b < NB; ++b) { va[b] = 0; vb[b].set(90 * std::pow(100, (double) b / (NB - 1)), 7, sr); }
+        // three materials, each the spectrum of a struck body: bone (a bar's few broad modes, dull above), gut (a throat's formants), glass (many thin ringing modes, no bottom)
+        { static const double MF[3][12] = { { 240, 662, 1296, 2143 }, { 700, 1220, 2600, 3400 }, { 520, 827, 1113, 1378, 1643, 1898, 2158, 2740, 3328, 4212, 5356, 7020 } }, MA[3][12] = { { 1, 0.8, 0.55, 0.35 }, { 1, 0.7, 0.45, 0.2 }, { 0.7, 0.8, 0.9, 1, 0.9, 1, 0.8, 0.9, 0.7, 0.8, 0.6, 0.6 } }, MS[3] = { 0.24, 0.14, 0.085 }, MFL[3] = { 0.05, 0.04, 0.03 }; static const int MN[3] = { 4, 4, 12 };
+            for (int k = 0; k < 3; ++k) { double sq = 0; for (int i = 0; i < MATN; ++i) { const double f = 90 * std::pow(100, (double) (i - 16) / (NB - 1)); double g = MFL[k]; for (int j = 0; j < MN[k]; ++j) { const double d = std::log(f / MF[k][j]) / 0.6931471805599453 / MS[k]; g += MA[k][j] * std::exp(-0.5 * d * d); }
+                    g *= k == 0 ? 1 / (1 + (f / 2500) * (f / 2500)) : k == 1 ? 1 / (1 + (f / 4500) * (f / 4500)) : f / (f + 300); mat[k][i] = g; if (i >= 16 && i < 16 + NB) sq += g * g; }
+                const double nm = 1 / std::sqrt(sq / NB); for (int i = 0; i < MATN; ++i) mat[k][i] *= nm; } }
         for (auto& b : cb) { b.assign(CB, 0.0); } cw = 0; cph = 0; cbp[0] = cbp[1] = Svf(); ch[0] = ch[1] = 0; chc = 0; cll[0] = cll[1] = 0; cwob = 0; for (auto& b : kb) { b.assign(4096, 0.0); } kw = 0; kl[0] = kl[1] = 0;
         qe = qg = qs = gr = 0;
         std::memset(dots, 0, sizeof(dots)); std::memset(dn, 0, sizeof(dn)); sb = 0; sc = 0; sp = 0; srun = 0; hostBpm = 0; hostOn = 0; std::memset(sdeg, 0, sizeof(sdeg)); std::memset(son, 0, sizeof(son)); std::memset(svel, 0, sizeof(svel)); std::memset(srat, 0, sizeof(srat));
@@ -78,7 +83,7 @@ public:
     void hush() { panic(); flush(); }
     void flush() { old.flush(); for (int i = 0; i < 6; ++i) { fm[i].a = 0; fm[i].b = 0; sf[i].a = 0; sf[i].b = 0; } for (auto& b : apb) std::fill(b.begin(), b.end(), 0.0);
         for (int c = 0; c < 2; ++c) { std::fill(tb[c].begin(), tb[c].end(), 0.0); tl[c] = 0; fl[c] = 0; fs[c] = 0; for (auto& z : pz[c]) z = 0; pfb[c] = 0; pfl[c] = 0; std::fill(cb[c].begin(), cb[c].end(), 0.0); cbp[c].a = 0; cbp[c].b = 0; ch[c] = 0; cll[c] = 0; std::fill(kb[c].begin(), kb[c].end(), 0.0); kl[c] = 0; sc1[c] = 0; }
-        for (int b = 0; b < NB; ++b) { vb[b].a = 0; vb[b].b = 0; } for (auto& c : cl) { c.live = 0; for (int k = 0; k < 3; ++k) { c.r1[k] = 0; c.r2[k] = 0; } } for (auto& a : art) a.on = 0; na = 0; std::memset(s1, 0, sizeof(s1)); std::memset(s2, 0, sizeof(s2)); std::memset(spk, 0, sizeof(spk)); sen = 0; std::memset(oe, 0, sizeof(oe)); oa = 0; qe = 0; qg = 0; qs = 0; rms = 0; }
+        for (int b = 0; b < NB; ++b) { vb[b].a = 0; vb[b].b = 0; va[b] = 0; ve[b] = 0; } vm = 0; vlev = 0; for (auto& c : cl) { c.live = 0; for (int k = 0; k < 3; ++k) { c.r1[k] = 0; c.r2[k] = 0; } } for (auto& a : art) a.on = 0; na = 0; std::memset(s1, 0, sizeof(s1)); std::memset(s2, 0, sizeof(s2)); std::memset(spk, 0, sizeof(spk)); sen = 0; std::memset(oe, 0, sizeof(oe)); oa = 0; qe = 0; qg = 0; qs = 0; rms = 0; }
 
     // a rib breaks: one impact made of a quick run of impulses, the gaps closing as it rebounds, too fast to hear as a rhythm, each
     // setting three splinters ringing. It sounds once, when the rib is broken, and never again.
@@ -111,7 +116,9 @@ public:
     // ---- what the page and the host hand over
     void setDots(int bar, const int* cells, int count) { const int b = clampi(bar, 0, 3); int a[64]; int n = 0; for (int i = 0; i < count && n < 64 * 4; ++i) { const int c = cells[i]; if (c < 0 || c >= 256) continue; bool dup = false; for (int k = 0; k < n; ++k) if (a[k] == c) dup = true; if (! dup && n < 64) a[n++] = c; }
         std::sort(a, a + n); for (int i = 0; i < n; ++i) dots[b][i] = a[i]; dn[b] = n; }
-    void setMotion(int tool, double len, const double* pts, int count) { const int t = clampi(tool, 0, NT - 1), n = std::min((int) MP, count); for (int i = 0; i < n * 3; ++i) mpts[t][(size_t) i] = pts[i]; mn[t] = n; mlen[t] = len; mt[t] = 0; mon[t] = n > 1 && len > 0.05 ? 1 : 0; }
+    void setMotion(int tool, double len, const double* pts, int count) { const int t = clampi(tool, 0, NT - 1), n = std::min((int) MP, count); for (int i = 0; i < n * 3; ++i) mpts[t][(size_t) i] = pts[i]; mn[t] = n; mlen[t] = len; mt[t] = 0; mon[t] = n > 1 && len > 0.05 ? 1 : 0; if (t == 3) ci = 0; }
+    // what the blade did, played back: a pull on a broken rib's handle (across, then down) or an organ opened
+    void cutEv(double cd, double v) { const int c = (int) std::floor(cd * 64); if (c < 0) return; if (c < NR) { if (ribs[c]) rbx[c] = clamp(v, -1, 1); } else if (c < 2 * NR) { if (ribs[c - NR]) rby[c - NR] = clamp(v, -1, 1); } else if (c < 2 * NR + NO) slice(c - 2 * NR); }
     void setHold(int tool, int on) { mh[clampi(tool, 0, NT - 1)] = on ? 1 : 0; }
     void setHost(double bpm, bool playing) { if (playing && ! hostOn) seqReset(); hostBpm = bpm; hostOn = playing ? 1 : 0; }
     void seqReset() { sb = 0; sc = 0; sp = 0; qc = 0; if (snote >= 0) { noteOff(snote); snote = -1; } }
@@ -147,7 +154,10 @@ public:
 
     // ---- the slow part: once every 32 samples
     void control(const double* p) { const double dt = CT / sr; const double* Tt = TIS[clampi((int) jsround(p[K::tissue]), 0, 7)];
-        for (int t = 0; t < NT; ++t) { double x = p[K::pull_x + t * 2], y = p[K::pull_x + t * 2 + 1]; if (mon[t] && ! mh[t]) { mt[t] += dt; if (mt[t] >= mlen[t]) mt[t] -= mlen[t]; const double* m = mpts[t].data(); const int n = mn[t]; int i = 0; while (i < n - 1 && m[(i + 1) * 3] <= mt[t]) i++; const int j = std::min(n - 1, i + 1); const double t0 = m[i * 3], t1 = m[j * 3], f = t1 > t0 ? clamp((mt[t] - t0) / (t1 - t0), 0, 1) : 0; x = m[i * 3 + 1] + (m[j * 3 + 1] - m[i * 3 + 1]) * f; y = m[i * 3 + 2] + (m[j * 3 + 2] - m[i * 3 + 2]) * f; }
+        for (int t = 0; t < NT; ++t) { double x = p[K::pull_x + t * 2], y = p[K::pull_x + t * 2 + 1];
+            if (t == 3) { if (mon[3] && ! mh[3]) { const double* m = mpts[3].data(); const int n = mn[3]; int wrap = 0; mt[3] += dt; if (mt[3] >= mlen[3]) { mt[3] -= mlen[3]; wrap = 1; }
+                    for (int ps = wrap ? 0 : 1; ps < 2; ++ps) { const double lim = ps ? mt[3] : 1e9; while (ci < n && m[ci * 3] <= lim) { cutEv(m[ci * 3 + 1], m[ci * 3 + 2]); ci++; } if (! ps) ci = 0; } } }
+            else if (mon[t] && ! mh[t]) { mt[t] += dt; if (mt[t] >= mlen[t]) mt[t] -= mlen[t]; const double* m = mpts[t].data(); const int n = mn[t]; int i = 0; while (i < n - 1 && m[(i + 1) * 3] <= mt[t]) i++; const int j = std::min(n - 1, i + 1); const double t0 = m[i * 3], t1 = m[j * 3], f = t1 > t0 ? clamp((mt[t] - t0) / (t1 - t0), 0, 1) : 0; x = m[i * 3 + 1] + (m[j * 3 + 1] - m[i * 3 + 1]) * f; y = m[i * 3 + 2] + (m[j * 3 + 2] - m[i * 3 + 2]) * f; }
             tx[t] += (x - tx[t]) * 0.2; ty[t] += (y - ty[t]) * 0.2; }
         thp += 0.05 * std::pow(2, (p[K::throb_x] + 1) * 4) * dt; thp -= std::floor(thp); th = std::sin(TAU * thp) * p[K::throb_r];
         // survey: each tool's two axes, split the way one macro control is split into many: the sides of it, its crease, the greater and the lesser
@@ -202,15 +212,15 @@ public:
         const double cen = 80 * std::pow(30, p[K::sw_colour]), dep = p[K::sw_depth] * 3;
         for (int c = 0; c < 2; ++c) { const double m = w0 * std::sin(TAU * (pph + c * 0.25 * e[6])) + w1 * prn * (c ? 0.8 : 1) + w2 * (ping * 2 - 0.6), f = clamp(cen * std::pow(2, dep * m * 0.5), 20, sr * 0.3), tn = std::tan(3.141592653589793 * f / sr); pa[c] = (tn - 1) / (tn + 1); }
         e[19] = p[K::sw_on] >= 0.5 ? p[K::sw_mix] : 0; e[20] = 0.72 * p[K::sw_glass]; e[21] = 1 - std::exp(-TAU * 3000 / sr);
-        // wet: 48 bands opened by water that is made up here (rain, bubbles, a stream), not listened to
-        e[22] = p[K::voc_on] >= 0.5 ? p[K::voc_mix] : 0; if (e[22] > 0) { const double sh = p[K::voc_shift]; if (std::fabs(sh - vsh) > 0.002) { vsh = sh; for (int b = 0; b < NB; ++b) vb[b].set(90 * std::pow(100, (double) b / (NB - 1)) * std::pow(2, sh * 0.5), 7, sr); }
-            const double src = p[K::voc_source], wr = clamp(1 - src, 0, 1), wb = clamp(1 - std::fabs(src - 1), 0, 1), ws = clamp(src - 1, 0, 1), vr = 0.25 * std::pow(16, p[K::voc_rate]), dep2 = p[K::voc_depth]; vt += dt * vr;
-            const double dk = std::exp(-dt / (0.012 + 0.05 * (1 - p[K::voc_rate]))); for (int b = 0; b < NB; ++b) ve[b] *= dk;
-            if (wr > 0) { if (rng.next() < dt * 60 * vr) { const int b = (int) std::floor(NB * (1 - std::pow(rng.next(), 1.6))); ve[clampi(b, 0, NB - 1)] = 1; if (b > 0) ve[b - 1] = std::max(ve[b - 1], 0.5); if (b < NB - 1) ve[b + 1] = std::max(ve[b + 1], 0.5); } }
-            for (int k = 0; k < 4; ++k) { const int o = k * 3; if (bub[o + 2] <= 0) { if (wb > 0) { if (rng.next() < dt * 9 * vr) { bub[o] = rng.next() * NB * 0.7; const double nu = 8 + 30 * rng.next(), de = 0.04 + 0.11 * rng.next(); bub[o + 1] = nu / de; bub[o + 2] = 1; } } } else { bub[o] += bub[o + 1] * dt; bub[o + 2] -= dt * 7; if (bub[o] >= NB) bub[o + 2] = 0; } }
-            for (int b = 0; b < NB; ++b) { double bu = 0; for (int k = 0; k < 4; ++k) { const int o = k * 3; if (bub[o + 2] > 0) { const double d = b - bub[o]; bu += std::exp(-d * d * 0.35) * bub[o + 2]; } }
-                vph[b] += dt * vr * TAU * (0.35 + 0.9 * std::fmod(b * 0.6180339, 1.0)); const double st = std::pow(0.5 + 0.5 * std::sin(vph[b]), 3) * 0.7 + std::pow(0.5 + 0.5 * std::sin(TAU * (b * 0.11 - vt * 0.7)), 2) * 0.6;
-                const double env = clamp(wr * ve[b] + wb * std::min(1.0, bu) + ws * st, 0, 1.5), tg = (1 - dep2) + dep2 * env * 2.2; vd[b] = (tg - vg[b]) / CT; } }
+        // material: the tone is split into 48 bands, each band is levelled so the tone's own colour is taken off it, and a material's
+        // spectrum is put on in its place. Nothing is added: with no tone there is nothing to hear.
+        e[22] = p[K::voc_on] >= 0.5 ? p[K::voc_mix] : 0; if (e[22] > 0) { const double src = p[K::voc_source], w0 = clamp(1 - src, 0, 1), w1 = clamp(1 - std::fabs(src - 1), 0, 1), w2 = clamp(src - 1, 0, 1), dep2 = p[K::voc_depth], sh = p[K::voc_shift] * 12, mo = std::min(1.0, p[K::voc_rate] * 4) * 1.6;
+            vt += dt * 0.05 * std::pow(40, p[K::voc_rate]); const double ka = 1 - std::exp(-dt / 0.008), kr = 1 - std::exp(-dt / 0.04), kg = (1 - std::exp(-dt / 0.012)) / CT; double P = 0; { const double m2 = vm / CT; vm = 0; vlev += (m2 - vlev) * (m2 > vlev ? ka : kr); vx = 0.5 * dep2; vo = 0.13 / (1 + 1.55 * vx); vn = 1 / (1.4 * std::sqrt(vlev) + 1e-4);
+                const double ps = vpl + vpr; if (ps > 1e-9) { vbl += (std::sqrt(2 * vpl / ps) - vbl) * kr; vbr += (std::sqrt(2 * vpr / ps) - vbr) * kr; } vpl = 0; vpr = 0; }
+            for (int b = 0; b < NB; ++b) { const double a2 = va[b] / CT; va[b] = 0; ve[b] += (a2 - ve[b]) * (a2 > ve[b] ? ka : kr); P += ve[b]; } const double lev = std::sqrt(P / NB);
+            for (int b = 0; b < NB; ++b) { const double q = clamp(b - sh + mo * (std::sin(TAU * vt * 0.13 + b * 0.21) + 0.55 * std::sin(TAU * vt * 0.31 - b * 0.47)) + 16, 0, MATN - 1.001); const int i0 = (int) std::floor(q); const double f = q - i0;
+                const double M = w0 * (mat[0][i0] + (mat[0][i0 + 1] - mat[0][i0]) * f) + w1 * (mat[1][i0] + (mat[1][i0 + 1] - mat[1][i0]) * f) + w2 * (mat[2][i0] + (mat[2][i0 + 1] - mat[2][i0]) * f);
+                const double rr = std::max(1e-9, lev / (std::sqrt(ve[b]) + 0.03 * lev + 1e-6)), tg = std::exp(dep2 * (0.8 * std::log(rr) + std::log(M))); vd[b] = (tg - vg[b]) * kg; } }
         // crystal and skin
         e[23] = p[K::cry_on] >= 0.5 ? p[K::cry_mix] : 0; const double ctm = std::min((double) p[K::cry_time], (CB - 16384) / sr - 0.1); e[24] = ctm * sr; e[25] = std::pow(2, jsround(p[K::cry_pitch]) / 12); e[26] = p[K::cry_fb]; e[27] = 1 + std::floor(p[K::cry_crush] * p[K::cry_crush] * 23); e[28] = 1 - std::exp(-TAU * (6000 / (1 + ctm * 4)) / sr); e[29] = 0.0004 * ctm;
         const double cf = 200 * std::pow(25, p[K::cry_band]); cbp[0].set(cf, 1.2, sr); cbp[1].set(cf, 1.2, sr); cwob += dt * 0.7; e[30] = 1 + 0.0015 * std::sin(TAU * cwob) * (0.3 + ctm);
@@ -272,7 +282,7 @@ public:
             // swell
             if (e[19] > 0.001) { for (int c = 0; c < 2; ++c) { double* z = pz[c]; const double a = pa[c]; double x = (c ? r : l) + pfb[c] * e[20]; for (int k = 0; k < 12; ++k) { const double y = a * x + z[k]; z[k] = x - a * y; x = y; } pfl[c] += e[21] * (x - pfl[c]); pfb[c] = tanhx(pfl[c]); const double dry = c ? r : l, o2 = dry + e[19] * 0.5 * (x - dry); if (c) r = o2; else l = o2; } }
             // wet
-            if (e[22] > 0.001) { const double m = (l + r) * 0.5; double wl = 0, wr = 0; for (int b = 0; b < NB; ++b) { vg[b] += vd[b]; const double y = vb[b].run(m) * vg[b]; if (b & 1) { wl += y * 0.35; wr += y; } else { wl += y; wr += y * 0.35; } } l = l * (1 - e[22] * 0.6) + wl * 0.11 * e[22]; r = r * (1 - e[22] * 0.6) + wr * 0.11 * e[22]; }
+            if (e[22] > 0.001) { const double m0 = (l + r) * 0.5; vm += m0 * m0; vpl += l * l; vpr += r * r; const double m = m0 + vx * tanhx(2.5 * m0 * vn) / vn; double wl = 0, wr = 0; for (int b = 0; b < NB; ++b) { vg[b] += vd[b]; const double y0 = vb[b].run(m); va[b] += y0 * y0; const double y = y0 * vg[b]; if (b & 1) { wl += y * 0.35; wr += y; } else { wl += y; wr += y * 0.35; } } l = l * (1 - e[22]) + wl * vo * vbl * e[22]; r = r * (1 - e[22]) + wr * vo * vbr * e[22]; }
             // crystal
             if (e[23] > 0.001) { cph += (1 - e[25] * e[30]) / (0.08 * sr); cph -= std::floor(cph); const double p1 = cph, p2 = p1 < 0.5 ? p1 + 0.5 : p1 - 0.5, w1 = std::sin(3.141592653589793 * p1), w2 = std::sin(3.141592653589793 * p2), G = 0.08 * sr; if (++chc >= e[27]) chc = 0;
                 for (int c = 0; c < 2; ++c) { double* b = cb[c].data(); const double r1 = cw - (e[24] + G * p1) + CB, r2 = cw - (e[24] + G * p2) + CB; const int i1 = (int) std::floor(r1), i2 = (int) std::floor(r2); const double f1 = r1 - i1, f2 = r2 - i2; double y = (b[i1 & CM] + (b[(i1 + 1) & CM] - b[i1 & CM]) * f1) * w1 * w1 + (b[i2 & CM] + (b[(i2 + 1) & CM] - b[i2 & CM]) * f2) * w2 * w2;
@@ -303,7 +313,7 @@ public:
     Svf sf[6]; double sg[6] {}, sc1[2] {};
     Svf fm[6]; std::vector<double> apb[4]; int api = 0; std::vector<double> tb[2]; double tl[2] {}, fl[2] {}, fs[2] {};
     double pz[2][12] {}, pfb[2] {}, pfl[2] {}, pph = 0, prn = 0, prt = 0, prc = 0, ping = 0, pa[2] {};
-    Svf vb[NB]; double ve[NB] {}, vg[NB] {}, vd[NB] {}, vph[NB] {}, bub[12] {}, vsh = 99, vt = 0;
+    Svf vb[NB]; double ve[NB] {}, vg[NB] {}, vd[NB] {}, vph[NB] {}, va[NB] {}, mat[3][MATN] {}, vt = 0, vm = 0, vlev = 0, vx = 0, vn = 1, vo = 0.13, vpl = 0, vpr = 0, vbl = 1, vbr = 1; int ci = 0;
     std::vector<double> cb[2]; int cw = 0; double cph = 0; Svf cbp[2]; double ch[2] {}; int chc = 0; double cll[2] {}, cwob = 0; std::vector<double> kb[2]; int kw = 0; double kl[2] {};
     double qe = 0, qg = 0, qs = 0, gr = 0;
     int dots[4][64] {}, dn[4] {}, sb = 0; double sc = 0; int sp = 0, srun = 0; double hostBpm = 0; int hostOn = 0; int sdeg[256] {}, son[256] {}, svel[256] {}, srat[256] {}; double smic[256] {}; int sgot[256] {}, slast = 0;

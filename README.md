@@ -4,7 +4,7 @@ A rib cage you play, by De-Pattern. Each voice is two oscillators working on eac
 control: as a complex pair, as a formant and as a plain rich wave, through a lowpass gate. The twelve pairs of ribs are tuned
 resonators that the twist tool strums. A liquid pulses down the cage, and where it crosses a broken rib whose break has been
 pulled open it bows or rolls on the note. A sliced organ lets out a sub-bass locked to the lead voice. Then three linked
-filters, a tuned cavity with a twelve-stage swell, three thin layers (wet, crystal, skin) and a limiter that squashes. A
+filters, a tuned cavity with a twelve-stage swell, three thin layers (material, crystal, skin) and a limiter that squashes. A
 four-bar sequence of dots decides its own notes as it plays.
 
 ## Install
@@ -29,7 +29,8 @@ directions, named on the edges of the screen. Pull: take hold anywhere and stret
 Twist: drag across to strum the ribs, up for shimmer, down to mute. Press: squash, brighten, or lean the form; it stays. Cut:
 click the ring on a rib to break it, then drag the break's handle up to have it bowed or down to have it rolled on, each time
 the liquid passes; double-click the handle to mend. Drag the blade through an organ for a sub-bass; it grows back in half a
-second. "Rec motion" loops one drag on the current tool, in the engine, so it plays with the window closed.
+second. "Rec motion" keeps ten seconds of the current tool from the first touch and loops them, in the engine, so it plays with the
+window closed. Each of the four tools has its own loop; the blade's holds its handle pulls and the organs it opened.
 
 ## Menu
 
